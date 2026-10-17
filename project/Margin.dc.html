@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<title>Margin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;family=Instrument+Serif:ital@0;1&amp;family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..600&amp;display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{-webkit-font-smoothing:antialiased}
+input,textarea,button{font:inherit;color:inherit}
+::placeholder{color:var(--ink3,#A39C91);opacity:1}
+::selection{background:var(--sel,rgba(196,120,86,0.22))}
+a{color:var(--ink,#2A2724)}
+a:hover{color:var(--accent,#B86A4B)}
+::-webkit-scrollbar{width:8px}
+::-webkit-scrollbar-thumb{background:var(--line,rgba(42,39,36,0.1));border-radius:8px}
+</style>
+</helmet>
+<div ref="{{ rootRef }}" style="min-height:100vh; display:grid; place-items:center; padding:40px; background:var(--desk,#DDD7CC); font-family:'Instrument Sans', system-ui, sans-serif; color:var(--ink,#2A2724); transition:background .4s ease;">
+  <div data-screen-label="Margin app" style="position:relative; width:1240px; height:780px; display:flex; border-radius:12px; overflow:hidden; background:var(--paper,#F6F3EC); box-shadow:0 0 0 1px var(--frame,rgba(0,0,0,0.08)), 0 30px 80px -20px rgba(30,24,18,0.35), 0 8px 24px -8px rgba(30,24,18,0.18); transition:background .4s ease;">
+
+    <aside style="width:{{ listW }}; flex-shrink:0; overflow:hidden; background:var(--paper2,#EFEBE3); border-right:1px solid var(--line,rgba(42,39,36,0.09)); transition:width .45s cubic-bezier(.4,0,.2,1), background .4s ease;">
+      <div style="width:300px; height:100%; display:flex; flex-direction:column;">
+        <div style="height:52px; flex-shrink:0; display:flex; align-items:center; justify-content:space-between; padding:0 14px 0 18px;">
+          <div style="display:flex; gap:8px;">
+            <span style="width:12px; height:12px; border-radius:50%; background:#EE6A5F;"></span>
+            <span style="width:12px; height:12px; border-radius:50%; background:#F5BD4F;"></span>
+            <span style="width:12px; height:12px; border-radius:50%; background:#61C454;"></span>
+          </div>
+          <div style="display:flex; gap:2px;">
+            <button onClick="{{ onOpenSettings }}" title="Settings (⌘,)" style="width:30px; height:30px; display:grid; place-items:center; border:none; background:transparent; border-radius:7px; cursor:pointer; color:var(--ink2,#6E6860);" style-hover="background:var(--hover,rgba(42,39,36,0.05)); color:var(--ink,#2A2724);">
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M2 4.5h7M12.5 4.5H14M2 11.5h1.5M7 11.5h7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"></path><circle cx="10.75" cy="4.5" r="1.75" stroke="currentColor" stroke-width="1.3"></circle><circle cx="5.25" cy="11.5" r="1.75" stroke="currentColor" stroke-width="1.3"></circle></svg>
+            </button>
+            <button onClick="{{ onNew }}" title="New entry (⌘N)" style="width:30px; height:30px; display:grid; place-items:center; border:none; background:transparent; border-radius:7px; cursor:pointer; color:var(--ink2,#6E6860);" style-hover="background:var(--hover,rgba(42,39,36,0.05)); color:var(--ink,#2A2724);">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1.5v11M1.5 7h11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path></svg>
+            </button>
+          </div>
+        </div>
+
+        <div style="padding:6px 22px 18px; display:flex; align-items:baseline; justify-content:space-between;">
+          <div style="font-family:'Instrument Serif', Georgia, serif; font-size:30px; line-height:1; letter-spacing:-0.01em;">Margin</div>
+          <div style="font-size:12px; color:var(--ink3,#A39C91);">{{ totalLabel }}</div>
+        </div>
+
+        <div style="padding:0 14px;">
+          <input value="{{ query }}" onChange="{{ onQuery }}" placeholder="Search your thoughts" style="width:100%; height:34px; padding:0 12px; border:none; outline:none; border-radius:8px; background:var(--hover,rgba(42,39,36,0.05)); font-size:13px;">
+        </div>
+
+        <div style="display:flex; gap:14px; padding:16px 22px 10px; font-size:12.5px;">
+          <sc-for list="{{ filters }}" as="f" hint-placeholder-count="4">
+            <button onClick="{{ f.onClick }}" style="border:none; background:transparent; padding:0 0 4px; cursor:pointer; color:{{ f.color }}; border-bottom:1px solid {{ f.underline }}; transition:color .2s;" style-hover="color:var(--ink,#2A2724);">{{ f.label }}</button>
+          </sc-for>
+        </div>
+
+        <sc-if value="{{ showPrompt }}" hint-placeholder-val="{{ true }}">
+          <button onClick="{{ onPrompt }}" style="margin:8px 14px 10px; padding:14px 14px 15px; text-align:left; border:1px solid var(--line,rgba(42,39,36,0.09)); border-radius:10px; background:var(--paper,#F6F3EC); cursor:pointer; display:flex; flex-direction:column; gap:6px; transition:border-color .2s;" style-hover="border-color:var(--ink3,#A39C91);">
+            <span style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:var(--ink3,#A39C91);">Today’s prompt</span>
+            <span style="font-family:'Newsreader', Georgia, serif; font-style:italic; font-size:16px; line-height:1.35; color:var(--ink,#2A2724); text-wrap:pretty;">{{ prompt }}</span>
+          </button>
+        </sc-if>
+
+        <div style="flex:1; overflow-y:auto; padding:6px 8px 16px; display:flex; flex-direction:column; gap:2px;">
+          <sc-for list="{{ items }}" as="item" hint-placeholder-count="5">
+            <button onClick="{{ item.onClick }}" style="text-align:left; border:none; cursor:pointer; padding:12px 14px 13px; border-radius:9px; background:{{ item.bg }}; display:flex; flex-direction:column; gap:5px; transition:background .15s;" style-hover="background:var(--active,rgba(42,39,36,0.06));">
+              <span style="display:flex; align-items:center; gap:7px; font-size:11.5px; color:var(--ink3,#A39C91);">
+                <span style="width:6px; height:6px; border-radius:50%; background:{{ item.dot }};"></span>
+                <span>{{ item.kindLabel }}</span>
+                <span style="margin-left:auto;">{{ item.dateLabel }}</span>
+              </span>
+              <span style="font-family:'Newsreader', Georgia, serif; font-size:16px; font-weight:500; line-height:1.3; color:var(--ink,#2A2724);">{{ item.title }}</span>
+              <span style="font-size:12.5px; line-height:1.5; color:var(--ink2,#6E6860); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">{{ item.excerpt }}</span>
+            </button>
+          </sc-for>
+          <sc-if value="{{ noResults }}" hint-placeholder-val="{{ false }}">
+            <div style="padding:40px 20px; text-align:center; font-family:'Newsreader', Georgia, serif; font-style:italic; font-size:15px; color:var(--ink3,#A39C91);">Nothing here yet.</div>
+          </sc-if>
+        </div>
+      </div>
+    </aside>
+
+    <main style="flex:1; min-width:0; display:flex; flex-direction:column; position:relative;">
+      <div style="height:52px; flex-shrink:0; display:flex; align-items:center; justify-content:space-between; padding:0 16px 0 14px;">
+        <div style="display:flex; align-items:center; gap:12px;">
+          <sc-if value="{{ focus }}" hint-placeholder-val="{{ false }}">
+            <div style="display:flex; gap:8px; padding-left:4px;">
+              <span style="width:12px; height:12px; border-radius:50%; background:var(--line,rgba(42,39,36,0.12));"></span>
+              <span style="width:12px; height:12px; border-radius:50%; background:var(--line,rgba(42,39,36,0.12));"></span>
+              <span style="width:12px; height:12px; border-radius:50%; background:var(--line,rgba(42,39,36,0.12));"></span>
+            </div>
+          </sc-if>
+          <button onClick="{{ onToggleFocus }}" title="Focus mode (⌘.)" style="width:30px; height:30px; display:grid; place-items:center; border:none; background:transparent; border-radius:7px; cursor:pointer; color:var(--ink2,#6E6860);" style-hover="background:var(--hover,rgba(42,39,36,0.05)); color:var(--ink,#2A2724);">
+            <svg width="16" height="14" viewBox="0 0 16 14" fill="none"><rect x="0.75" y="0.75" width="14.5" height="12.5" rx="2.5" stroke="currentColor" stroke-width="1.3"></rect><path d="M5.5 1v12" stroke="currentColor" stroke-width="1.3"></path></svg>
+          </button>
+        </div>
+        <div style="display:flex; gap:2px; padding:3px; border-radius:9px; background:var(--hover,rgba(42,39,36,0.05)); opacity:{{ chromeOpacity }}; transition:opacity .3s;">
+          <sc-for list="{{ kinds }}" as="k" hint-placeholder-count="3">
+            <button onClick="{{ k.onClick }}" style="display:flex; align-items:center; gap:7px; height:26px; padding:0 11px; border:none; border-radius:6px; cursor:pointer; font-size:12.5px; background:{{ k.bg }}; color:{{ k.text }}; box-shadow:{{ k.shadow }}; transition:all .2s;" style-hover="color:var(--ink,#2A2724);">
+              <span style="width:6px; height:6px; border-radius:50%; background:{{ k.color }};"></span>
+              <span>{{ k.label }}</span>
+            </button>
+          </sc-for>
+        </div>
+      </div>
+
+      <div ref="{{ scrollRef }}" style="flex:1; overflow-y:auto;">
+        <div ref="{{ colRef }}" style="position:relative; max-width:680px; margin:0 auto; padding:64px 56px 120px;">
+          <sc-if value="{{ tbShow }}" hint-placeholder-val="{{ false }}">
+            <div onMouseDown="{{ keepSel }}" data-screen-label="Format toolbar" style="position:absolute; z-index:5; left:{{ tbX }}; top:{{ tbY }}; transform:translateX(-50%); display:flex; align-items:center; gap:1px; padding:4px; border-radius:10px; background:var(--raised,#FBFAF6); box-shadow:0 0 0 1px var(--line,rgba(42,39,36,0.09)), 0 12px 30px -10px rgba(20,16,12,0.35), 0 2px 6px rgba(20,16,12,0.08); font-family:'Instrument Sans', system-ui, sans-serif; white-space:nowrap;">
+              <sc-if value="{{ tbLinking }}" hint-placeholder-val="{{ false }}">
+                <div style="display:flex; align-items:center; gap:8px; padding:0 4px 0 10px; width:420px;">
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" style="flex-shrink:0; color:var(--ink3,#A39C91);"><path d="M6.8 9.2a3 3 0 0 0 4.2 0l2.3-2.3a3 3 0 0 0-4.2-4.2l-.9.9M9.2 6.8a3 3 0 0 0-4.2 0L2.7 9.1a3 3 0 0 0 4.2 4.2l.9-.9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"></path></svg>
+                  <input ref="{{ linkRef }}" onKeyDown="{{ onLinkKey }}" placeholder="Paste a link and press Enter" style="flex:1; min-width:0; height:30px; border:none; outline:none; background:transparent; font-size:13px; color:var(--ink,#2A2724);">
+                  <span style="font-size:11.5px; color:var(--ink3,#A39C91);">Esc</span>
+                </div>
+              </sc-if>
+              <sc-if value="{{ tbButtons }}" hint-placeholder-val="{{ true }}">
+              <button onClick="{{ fmt.h1 }}" title="Heading" style="width:32px; height:30px; display:grid; place-items:center; border:none; border-radius:7px; cursor:pointer; font-size:12px; font-weight:600; background:{{ actBg.h1 }}; color:{{ act.h1 }};" style-hover="background:var(--hover,rgba(42,39,36,0.05));">H1</button>
+              <button onClick="{{ fmt.h2 }}" title="Subheading" style="width:32px; height:30px; display:grid; place-items:center; border:none; border-radius:7px; cursor:pointer; font-size:12px; font-weight:600; background:{{ actBg.h2 }}; color:{{ act.h2 }};" style-hover="background:var(--hover,rgba(42,39,36,0.05));">H2</button>
+              <span style="width:1px; height:16px; margin:0 4px; background:var(--line,rgba(42,39,36,0.09));"></span>
+              <button onClick="{{ fmt.bold }}" title="Bold  ⌘B" style="width:30px; height:30px; display:grid; place-items:center; border:none; border-radius:7px; cursor:pointer; font-size:15px; font-weight:700; background:{{ actBg.bold }}; color:{{ act.bold }};" style-hover="background:var(--hover,rgba(42,39,36,0.05));">B</button>
+              <button onClick="{{ fmt.italic }}" title="Italic  ⌘I" style="width:30px; height:30px; display:grid; place-items:center; border:none; border-radius:7px; cursor:pointer; font-family:'Newsreader', Georgia, serif; font-style:italic; font-size:17px; background:{{ actBg.italic }}; color:{{ act.italic }};" style-hover="background:var(--hover,rgba(42,39,36,0.05));">I</button>
+              <button onClick="{{ fmt.strike }}" title="Strikethrough" style="width:30px; height:30px; display:grid; place-items:center; border:none; border-radius:7px; cursor:pointer; font-size:15px; text-decoration:line-through; background:{{ actBg.strike }}; color:{{ act.strike }};" style-hover="background:var(--hover,rgba(42,39,36,0.05));">S</button>
+              <button onClick="{{ fmt.mark }}" title="Highlight  ⇧⌘H" style="width:30px; height:30px; display:grid; place-items:center; border:none; border-radius:7px; cursor:pointer; background:{{ actBg.mark }}; color:{{ act.mark }};" style-hover="background:var(--hover,rgba(42,39,36,0.05));">
+                <span style="font-size:13px; font-weight:600; line-height:1; padding:2px 4px; border-radius:3px; background:var(--sel,rgba(196,120,86,0.22));">A</span>
+              </button>
+              <button onClick="{{ fmt.code }}" title="Inline code" style="width:30px; height:30px; display:grid; place-items:center; border:none; border-radius:7px; cursor:pointer; background:{{ actBg.code }}; color:{{ act.code }};" style-hover="background:var(--hover,rgba(42,39,36,0.05));">
+                <svg width="16" height="12" viewBox="0 0 16 12" fill="none"><path d="M5 2L1.5 6 5 10M11 2l3.5 4L11 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+              </button>
+              <span style="width:1px; height:16px; margin:0 4px; background:var(--line,rgba(42,39,36,0.09));"></span>
+              <button onClick="{{ fmt.quote }}" title="Quote" style="width:30px; height:30px; display:grid; place-items:center; border:none; border-radius:7px; cursor:pointer; font-family:'Instrument Serif', Georgia, serif; font-size:24px; line-height:1; padding-top:9px; background:{{ actBg.quote }}; color:{{ act.quote }};" style-hover="background:var(--hover,rgba(42,39,36,0.05));">“</button>
+              <button onClick="{{ fmt.ul }}" title="Bulleted list" style="width:30px; height:30px; display:grid; place-items:center; border:none; border-radius:7px; cursor:pointer; background:{{ actBg.ul }}; color:{{ act.ul }};" style-hover="background:var(--hover,rgba(42,39,36,0.05));">
+                <svg width="16" height="12" viewBox="0 0 16 12" fill="none"><circle cx="2" cy="2" r="1.2" fill="currentColor"></circle><circle cx="2" cy="6" r="1.2" fill="currentColor"></circle><circle cx="2" cy="10" r="1.2" fill="currentColor"></circle><path d="M6 2h9M6 6h9M6 10h9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"></path></svg>
+              </button>
+              <button onClick="{{ fmt.ol }}" title="Numbered list" style="width:30px; height:30px; display:grid; place-items:center; border:none; border-radius:7px; cursor:pointer; background:{{ actBg.ol }}; color:{{ act.ol }};" style-hover="background:var(--hover,rgba(42,39,36,0.05));">
+                <svg width="16" height="13" viewBox="0 0 16 13" fill="none"><path d="M1.5 1.5h1v3M1 9h2l-2 2.5h2" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"></path><path d="M6 3h9M6 10h9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"></path></svg>
+              </button>
+              <button onClick="{{ fmt.task }}" title="Checklist" style="width:30px; height:30px; display:grid; place-items:center; border:none; border-radius:7px; cursor:pointer; background:{{ actBg.task }}; color:{{ act.task }};" style-hover="background:var(--hover,rgba(42,39,36,0.05));">
+                <svg width="16" height="13" viewBox="0 0 16 13" fill="none"><circle cx="2.8" cy="3" r="2" stroke="currentColor" stroke-width="1.1"></circle><circle cx="2.8" cy="10" r="2" fill="currentColor"></circle><path d="M7 3h8M7 10h8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"></path></svg>
+              </button>
+              <span style="width:1px; height:16px; margin:0 4px; background:var(--line,rgba(42,39,36,0.09));"></span>
+              <button onClick="{{ fmt.link }}" title="Link  ⌘K" style="width:30px; height:30px; display:grid; place-items:center; border:none; border-radius:7px; cursor:pointer; background:{{ actBg.link }}; color:{{ act.link }};" style-hover="background:var(--hover,rgba(42,39,36,0.05));">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M6.8 9.2a3 3 0 0 0 4.2 0l2.3-2.3a3 3 0 0 0-4.2-4.2l-.9.9M9.2 6.8a3 3 0 0 0-4.2 0L2.7 9.1a3 3 0 0 0 4.2 4.2l.9-.9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"></path></svg>
+              </button>
+              </sc-if>
+            </div>
+          </sc-if>
+          <div style="display:flex; align-items:center; gap:14px; font-size:12px; letter-spacing:0.08em; text-transform:uppercase; color:var(--ink3,#A39C91); margin-bottom:22px;">
+            <span>{{ longDate }}</span>
+            <sc-if value="{{ isAspiration }}" hint-placeholder-val="{{ false }}">
+              <span style="width:3px; height:3px; border-radius:50%; background:var(--ink3,#A39C91);"></span>
+              <span style="display:flex; gap:12px;">
+                <sc-for list="{{ horizons }}" as="h" hint-placeholder-count="3">
+                  <button onClick="{{ h.onClick }}" style="border:none; background:transparent; padding:0; cursor:pointer; font-size:12px; letter-spacing:0.08em; text-transform:uppercase; color:{{ h.color }}; transition:color .2s;" style-hover="color:var(--ink,#2A2724);">{{ h.label }}</button>
+                </sc-for>
+              </span>
+            </sc-if>
+          </div>
+          <input value="{{ title }}" onChange="{{ onTitle }}" onKeyDown="{{ onTitleKey }}" placeholder="Untitled" style="width:100%; border:none; outline:none; background:transparent; padding:0; font-family:'Instrument Serif', Georgia, serif; font-size:50px; line-height:1.1; letter-spacing:-0.015em; color:var(--ink,#2A2724); margin-bottom:28px;">
+          <div style="position:relative;">
+            <div ref="{{ editorRef }}" contentEditable="true" suppressContentEditableWarning="true" spellCheck="true" onInput="{{ onEdInput }}" onKeyDown="{{ onEdKey }}" onPaste="{{ onEdPaste }}" onMouseDown="{{ onEdMouseDown }}" onClick="{{ onEdClick }}" style="min-height:400px; outline:none; font-family:var(--write-font, 'Newsreader', Georgia, serif); font-size:19px; line-height:1.75; color:var(--ink,#2A2724); caret-color:var(--accent,#B86A4B); text-wrap:pretty; overflow-wrap:break-word;"></div>
+            <sc-if value="{{ isEmpty }}" hint-placeholder-val="{{ false }}">
+              <div style="position:absolute; top:0; left:0; pointer-events:none; font-family:var(--write-font, 'Newsreader', Georgia, serif); font-size:19px; line-height:1.75; color:var(--ink3,#A39C91);">Begin anywhere.</div>
+            </sc-if>
+          </div>
+        </div>
+      </div>
+
+      <div style="height:40px; flex-shrink:0; display:flex; align-items:center; justify-content:space-between; padding:0 22px; font-size:12px; color:var(--ink3,#A39C91); opacity:{{ chromeOpacity }}; transition:opacity .3s;">
+        <div style="display:flex; gap:14px;">
+          <span>{{ wordsLabel }}</span>
+          <span>{{ readLabel }}</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:16px;">
+          <span>{{ saveLabel }}</span>
+          <button onClick="{{ onDelete }}" style="border:none; background:transparent; padding:0; cursor:pointer; font-size:12px; color:var(--ink3,#A39C91); transition:color .2s;" style-hover="color:var(--accent,#B86A4B);">Delete</button>
+        </div>
+      </div>
+    </main>
+
+    <sc-if value="{{ settingsOpen }}" hint-placeholder-val="{{ false }}">
+      <div onClick="{{ onCloseSettings }}" style="position:absolute; inset:0; z-index:10; display:grid; place-items:center; background:var(--scrim,rgba(42,36,30,0.16));">
+        <div onClick="{{ stop }}" data-screen-label="Settings" style="width:480px; max-height:700px; overflow-y:auto; padding:28px 30px 30px; border-radius:14px; background:var(--paper,#F6F3EC); box-shadow:0 0 0 1px var(--line,rgba(42,39,36,0.09)), 0 24px 60px -16px rgba(20,16,12,0.4); display:flex; flex-direction:column; gap:28px;">
+          <div style="display:flex; align-items:center; justify-content:space-between;">
+            <div style="font-family:'Instrument Serif', Georgia, serif; font-size:30px; line-height:1;">Settings</div>
+            <button onClick="{{ onCloseSettings }}" title="Close (Esc)" style="width:30px; height:30px; display:grid; place-items:center; border:none; background:transparent; border-radius:7px; cursor:pointer; color:var(--ink2,#6E6860);" style-hover="background:var(--hover,rgba(42,39,36,0.05)); color:var(--ink,#2A2724);">
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"></path></svg>
+            </button>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:12px;">
+            <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:var(--ink3,#A39C91);">Theme</div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+              <sc-for list="{{ themeCards }}" as="c" hint-placeholder-count="2">
+                <button onClick="{{ c.onClick }}" style="border:none; background:transparent; padding:0; cursor:pointer; text-align:left; display:flex; flex-direction:column; gap:10px;">
+                  <span style="display:flex; height:104px; border-radius:10px; overflow:hidden; background:{{ c.bg }}; box-shadow:0 0 0 {{ c.ringW }} {{ c.ring }}; transition:box-shadow .2s;">
+                    <span style="width:34%; background:{{ c.side }}; padding:12px 9px; display:flex; flex-direction:column; gap:7px;">
+                      <span style="height:4px; width:70%; border-radius:2px; background:{{ c.soft }};"></span>
+                      <span style="height:4px; width:90%; border-radius:2px; background:{{ c.soft }};"></span>
+                      <span style="height:4px; width:60%; border-radius:2px; background:{{ c.soft }};"></span>
+                    </span>
+                    <span style="flex:1; padding:16px 14px; display:flex; flex-direction:column; gap:7px;">
+                      <span style="font-family:'Instrument Serif', Georgia, serif; font-size:18px; line-height:1; color:{{ c.ink }};">Aa</span>
+                      <span style="height:3px; width:92%; border-radius:2px; background:{{ c.soft }};"></span>
+                      <span style="height:3px; width:80%; border-radius:2px; background:{{ c.soft }};"></span>
+                      <span style="height:3px; width:86%; border-radius:2px; background:{{ c.soft }};"></span>
+                    </span>
+                  </span>
+                  <span style="display:flex; flex-direction:column; gap:2px; padding-left:2px;">
+                    <span style="font-size:13.5px; font-weight:500; color:var(--ink,#2A2724);">{{ c.label }}</span>
+                    <span style="font-size:12px; color:var(--ink3,#A39C91);">{{ c.sub }}</span>
+                  </span>
+                </button>
+              </sc-for>
+            </div>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:12px;">
+            <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:var(--ink3,#A39C91);">Writing font</div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:2px; padding:3px; border-radius:10px; background:var(--hover,rgba(42,39,36,0.05));">
+              <sc-for list="{{ fontOptions }}" as="f" hint-placeholder-count="2">
+                <button onClick="{{ f.onClick }}" style="display:flex; align-items:center; gap:10px; height:40px; padding:0 12px; border:none; border-radius:7px; cursor:pointer; background:{{ f.bg }}; color:{{ f.text }}; box-shadow:{{ f.shadow }}; transition:all .2s;">
+                  <span style="font-family:{{ f.family }}; font-size:19px; line-height:1;">Aa</span>
+                  <span style="font-size:12.5px;">{{ f.label }}</span>
+                </button>
+              </sc-for>
+            </div>
+          </div>
+
+          <button onClick="{{ onTogglePrompt }}" style="border:none; background:transparent; padding:0; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:16px; text-align:left;">
+            <span style="display:flex; flex-direction:column; gap:3px;">
+              <span style="font-size:13.5px; font-weight:500; color:var(--ink,#2A2724);">Daily prompt</span>
+              <span style="font-size:12px; color:var(--ink3,#A39C91);">A new question each morning, above your entries</span>
+            </span>
+            <span style="flex-shrink:0; width:36px; height:20px; border-radius:10px; padding:2px; background:{{ promptTrack }}; transition:background .2s;">
+              <span style="display:block; width:16px; height:16px; border-radius:50%; background:#FFFFFF; box-shadow:0 1px 2px rgba(0,0,0,0.2); transform:{{ promptKnob }}; transition:transform .2s;"></span>
+            </span>
+          </button>
+
+          <div style="display:flex; flex-direction:column; gap:14px; padding-top:22px; border-top:1px solid var(--line,rgba(42,39,36,0.09));">
+            <div style="display:flex; justify-content:space-between; align-items:baseline;">
+              <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:var(--ink3,#A39C91);">Writing shortcuts</div>
+              <div style="font-size:12px; color:var(--ink3,#A39C91);">Type at the start of a line, then space</div>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; column-gap:18px; row-gap:9px; font-size:12.5px;">
+              <span style="display:flex; align-items:baseline; gap:12px;"><code style="min-width:44px; font-family:ui-monospace, Menlo, monospace; font-size:12px; color:var(--ink2,#6E6860);">#</code><span>Heading</span></span>
+              <span style="display:flex; align-items:baseline; gap:12px;"><code style="min-width:44px; font-family:ui-monospace, Menlo, monospace; font-size:12px; color:var(--ink2,#6E6860);">##</code><span>Subheading</span></span>
+              <span style="display:flex; align-items:baseline; gap:12px;"><code style="min-width:44px; font-family:ui-monospace, Menlo, monospace; font-size:12px; color:var(--ink2,#6E6860);">&gt;</code><span>Quote</span></span>
+              <span style="display:flex; align-items:baseline; gap:12px;"><code style="min-width:44px; font-family:ui-monospace, Menlo, monospace; font-size:12px; color:var(--ink2,#6E6860);">-</code><span>List</span></span>
+              <span style="display:flex; align-items:baseline; gap:12px;"><code style="min-width:44px; font-family:ui-monospace, Menlo, monospace; font-size:12px; color:var(--ink2,#6E6860);">1.</code><span>Numbered list</span></span>
+              <span style="display:flex; align-items:baseline; gap:12px;"><code style="min-width:44px; font-family:ui-monospace, Menlo, monospace; font-size:12px; color:var(--ink2,#6E6860);">[]</code><span>Checklist</span></span>
+              <span style="display:flex; align-items:baseline; gap:12px;"><code style="min-width:44px; font-family:ui-monospace, Menlo, monospace; font-size:12px; color:var(--ink2,#6E6860);">---</code><span>Divider, then Enter</span></span>
+              <span style="display:flex; align-items:baseline; gap:12px;"><code style="min-width:44px; font-family:ui-monospace, Menlo, monospace; font-size:12px; color:var(--ink2,#6E6860);">⌘K</code><span>Link</span></span>
+              <span style="display:flex; align-items:baseline; gap:12px;"><code style="min-width:44px; font-family:ui-monospace, Menlo, monospace; font-size:12px; color:var(--ink2,#6E6860);">⌘B</code><span>Bold</span></span>
+              <span style="display:flex; align-items:baseline; gap:12px;"><code style="min-width:44px; font-family:ui-monospace, Menlo, monospace; font-size:12px; color:var(--ink2,#6E6860);">⌘I</code><span>Italic</span></span>
+              <span style="display:flex; align-items:baseline; gap:12px;"><code style="min-width:44px; font-family:ui-monospace, Menlo, monospace; font-size:12px; color:var(--ink2,#6E6860);">⇧⌘H</code><span>Highlight</span></span>
+              <span style="display:flex; align-items:baseline; gap:12px;"><code style="min-width:44px; font-family:ui-monospace, Menlo, monospace; font-size:12px; color:var(--ink2,#6E6860);">⇧⌘X</code><span>Strikethrough</span></span>
+            </div>
+            <div style="font-size:12px; color:var(--ink3,#A39C91);">Or select any text for the formatting bar.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;theme&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;Paper&quot;,&quot;Night&quot;],&quot;default&quot;:&quot;Paper&quot;,&quot;tsType&quot;:&quot;'Paper' | 'Night'&quot;},&quot;writingFont&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;Serif&quot;,&quot;Sans&quot;],&quot;default&quot;:&quot;Serif&quot;,&quot;tsType&quot;:&quot;'Serif' | 'Sans'&quot;},&quot;showPrompt&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;}}">
+const KINDS = [
+  { id: 'reflection', label: 'Reflection', plural: 'Reflections', color: 'oklch(0.62 0.06 235)' },
+  { id: 'idea', label: 'Idea', plural: 'Ideas', color: 'oklch(0.74 0.12 80)' },
+  { id: 'aspiration', label: 'Aspiration', plural: 'Aspirations', color: 'oklch(0.62 0.13 38)' },
+];
+const HORIZONS = ['This season', 'This year', 'Someday'];
+const PROMPTS = [
+  'What would you attempt if you knew it couldn’t fail?',
+  'What do you want more of this season?',
+  'Which small thing made today feel full?',
+  'What are you ready to let go of?',
+  'Who do you want to be in five years?',
+  'What idea keeps returning to you?',
+  'Where did you feel most like yourself this week?',
+];
+const KEY = 'margin.entries.v1';
+const SKEY = 'margin.settings.v1';
+const DAY = 864e5;
+const THEMES = {
+  Paper: { '--desk': '#DDD7CC', '--paper': '#F6F3EC', '--paper2': '#EFEBE3', '--ink': '#2A2724', '--ink2': '#6E6860', '--ink3': '#A39C91', '--line': 'rgba(42,39,36,0.09)', '--hover': 'rgba(42,39,36,0.05)', '--active': 'rgba(42,39,36,0.065)', '--raised': '#FBFAF6', '--accent': '#B86A4B', '--sel': 'rgba(196,120,86,0.22)', '--frame': 'rgba(0,0,0,0.08)', '--scrim': 'rgba(42,36,30,0.16)' },
+  Night: { '--desk': '#0F0E0D', '--paper': '#1D1C1A', '--paper2': '#191816', '--ink': '#EAE5DB', '--ink2': '#A8A195', '--ink3': '#716B62', '--line': 'rgba(234,229,219,0.08)', '--hover': 'rgba(234,229,219,0.05)', '--active': 'rgba(234,229,219,0.07)', '--raised': '#2A2826', '--accent': '#D58A6A', '--sel': 'rgba(213,138,106,0.3)', '--frame': 'rgba(255,255,255,0.07)', '--scrim': 'rgba(0,0,0,0.45)' },
+};
+
+const SERIF = "'Instrument Serif', Georgia, serif", SANS = "'Instrument Sans', system-ui, sans-serif";
+const TASK = 'list-style:none;margin:0 0 .35em -1.3em;padding-left:1.55em;position:relative';
+const CHECK = 'position:absolute;left:0;top:.52em;width:.72em;height:.72em;border-radius:50%;box-sizing:border-box;border:1.5px solid var(--ink3);cursor:pointer;user-select:none;transition:background .15s,border-color .15s';
+const ST = {
+  P: 'margin:0 0 1.05em', DIV: 'margin:0 0 1.05em', PIN: 'margin:0',
+  H1: 'font-family:' + SERIF + ';font-weight:400;font-size:36px;line-height:1.15;letter-spacing:-0.01em;margin:1.1em 0 .45em',
+  H2: 'font-family:' + SERIF + ';font-weight:400;font-size:28px;line-height:1.2;margin:1.1em 0 .4em',
+  H3: 'font-family:' + SANS + ';font-weight:600;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);margin:1.6em 0 .5em',
+  BLOCKQUOTE: 'margin:1.3em 0;padding-left:1.4em;font-style:italic;font-size:1.12em;color:var(--ink2)',
+  UL: 'margin:0 0 1.05em;padding-left:1.3em', OL: 'margin:0 0 1.05em;padding-left:1.3em',
+  LI: 'margin:0 0 .35em',
+  TASK, TASKDONE: TASK + ';color:var(--ink3);text-decoration:line-through;text-decoration-color:var(--ink3)',
+  CHECK, CHECKDONE: CHECK + ';border-color:var(--accent);background:var(--accent)',
+  B: 'font-weight:600', STRONG: 'font-weight:600',
+  MARK: 'background:var(--sel);color:inherit;padding:0 .15em;border-radius:3px',
+  CODE: 'font-family:ui-monospace,Menlo,monospace;font-size:.84em;background:var(--hover);padding:.12em .38em;border-radius:4px',
+  A: 'color:var(--accent);text-underline-offset:3px',
+  HR: 'border:none;height:1px;background:var(--line);margin:2em 30%',
+  S: 'color:var(--ink3)', STRIKE: 'color:var(--ink3)', DEL: 'color:var(--ink3)',
+};
+const BLOCK = new Set(['P', 'DIV', 'H1', 'H2', 'H3', 'BLOCKQUOTE', 'UL', 'OL', 'HR', 'LI']);
+
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function inlineHtml(s) {
+  return esc(s)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+    .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<i>$2</i>')
+    .replace(/~~([^~]+)~~/g, '<s>$1</s>')
+    .replace(/==([^=]+)==/g, '<mark>$1</mark>')
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2">$1</a>');
+}
+function mdToHtml(src) {
+  const out = []; let para = [], list = null, quote = [];
+  const flushP = () => { if (para.length) { out.push('<p>' + para.map(inlineHtml).join('<br>') + '</p>'); para = []; } };
+  const flushL = () => { if (list) { out.push('<' + list.tag + '>' + list.items.join('') + '</' + list.tag + '>'); list = null; } };
+  const flushQ = () => { if (quote.length) { out.push('<blockquote>' + quote.map(inlineHtml).join('<br>') + '</blockquote>'); quote = []; } };
+  const flush = () => { flushP(); flushL(); flushQ(); };
+  const into = (tag, li) => { flushP(); flushQ(); if (!list || list.tag !== tag) { flushL(); list = { tag, items: [] }; } list.items.push(li); };
+  for (const raw of (src || '').split('\n')) {
+    const l = raw.replace(/\s+$/, ''); let m;
+    if (!l.trim()) { flush(); continue; }
+    if ((m = l.match(/^(#{1,3})\s+(.*)/))) { flush(); out.push('<h' + m[1].length + '>' + inlineHtml(m[2]) + '</h' + m[1].length + '>'); continue; }
+    if (/^(-{3,}|\*{3,})$/.test(l.trim())) { flush(); out.push('<hr>'); continue; }
+    if ((m = l.match(/^>\s?(.*)/))) { flushP(); flushL(); quote.push(m[1]); continue; }
+    if ((m = l.match(/^\s*[-*]\s+\[( |x|X)\]\s+(.*)/))) { into('ul', '<li data-task="' + (m[1] === ' ' ? '0' : '1') + '"><span data-check="" contenteditable="false"></span>' + inlineHtml(m[2]) + '</li>'); continue; }
+    if ((m = l.match(/^\s*[-*]\s+(.*)/))) { into('ul', '<li>' + inlineHtml(m[1]) + '</li>'); continue; }
+    if ((m = l.match(/^\s*\d+[.)]\s+(.*)/))) { into('ol', '<li>' + inlineHtml(m[1]) + '</li>'); continue; }
+    flushL(); flushQ(); para.push(l);
+  }
+  flush();
+  return out.join('') || '<p><br></p>';
+}
+function inl(node) {
+  let s = '';
+  for (const n of node.childNodes) {
+    if (n.nodeType === 3) { s += n.nodeValue.replace(/\u00a0/g, ' ').replace(/\u200b/g, ''); continue; }
+    if (n.nodeType !== 1 || n.hasAttribute('data-check')) continue;
+    const t = n.tagName;
+    if (t === 'BR') { s += '\n'; continue; }
+    if (t === 'P' || t === 'DIV') { s += (s && !s.endsWith('\n') ? '\n' : '') + inl(n); continue; }
+    const x = inl(n);
+    const M = (t === 'B' || t === 'STRONG') ? '**' : (t === 'I' || t === 'EM') ? '*' : (t === 'S' || t === 'STRIKE' || t === 'DEL') ? '~~' : t === 'MARK' ? '==' : t === 'CODE' ? '`' : null;
+    if (M) { if (!x.trim()) { s += x; continue; } s += x.match(/^\s*/)[0] + M + x.trim() + M + x.match(/\s*$/)[0]; continue; }
+    if (t === 'A') { s += '[' + x + '](' + (n.getAttribute('href') || '') + ')'; continue; }
+    s += x;
+  }
+  return s;
+}
+function htmlToMd(root) {
+  const out = []; let run = null;
+  const flush = () => { if (run) { const t = inl(run).replace(/\n+$/, ''); if (t.trim()) out.push(t); run = null; } };
+  for (const n of [...root.childNodes]) {
+    if (!(n.nodeType === 1 && BLOCK.has(n.tagName))) { if (!run) run = document.createElement('div'); run.appendChild(n.cloneNode(true)); continue; }
+    flush();
+    const t = n.tagName, one = () => inl(n).replace(/\n/g, ' ').trim();
+    if (t === 'H1' || t === 'H2' || t === 'H3') { const v = one(); if (v) out.push('#'.repeat(+t[1]) + ' ' + v); }
+    else if (t === 'BLOCKQUOTE') { const v = inl(n).split('\n').map(l => l.trim()).filter(Boolean); if (v.length) out.push(v.map(l => '> ' + l).join('\n')); }
+    else if (t === 'UL' || t === 'OL') {
+      let i = 1; const ls = [];
+      for (const li of n.children) {
+        if (li.tagName !== 'LI') continue;
+        const v = inl(li).replace(/\n/g, ' ').trim(), task = li.hasAttribute('data-task');
+        if (!v) continue;
+        ls.push(task ? '- [' + (li.getAttribute('data-task') === '1' ? 'x' : ' ') + '] ' + v : t === 'OL' ? (i++) + '. ' + v : '- ' + v);
+      }
+      if (ls.length) out.push(ls.join('\n'));
+    }
+    else if (t === 'HR') out.push('---');
+    else if ([...n.children].some(c => BLOCK.has(c.tagName))) { const v = htmlToMd(n); if (v) out.push(v); }
+    else { const v = inl(n).replace(/\n+$/, ''); if (v.trim()) out.push(v); }
+  }
+  flush();
+  return out.join('\n\n');
+}
+function setS(el, key, first) {
+  const k = key + (first ? ':f' : '');
+  if (el.getAttribute('data-s') !== k) { el.style.cssText = ST[key] + (first ? ';margin-top:0' : ''); el.setAttribute('data-s', k); }
+}
+function styleize(root) {
+  const first = root.firstElementChild;
+  root.querySelectorAll('*').forEach(el => {
+    const t = el.tagName;
+    if (t === 'SPAN') {
+      if (el.hasAttribute('data-check')) {
+        const li = el.parentNode;
+        if (!li || li.tagName !== 'LI' || !li.hasAttribute('data-task') || li.firstChild !== el) { el.remove(); return; }
+        setS(el, li.getAttribute('data-task') === '1' ? 'CHECKDONE' : 'CHECK');
+      } else if (el.getAttribute('style')) el.removeAttribute('style');
+      return;
+    }
+    if (t === 'FONT') { el.replaceWith(...el.childNodes); return; }
+    if (t === 'LI' && el.hasAttribute('data-task')) {
+      const fc = el.firstChild;
+      if (!(fc && fc.nodeType === 1 && fc.hasAttribute('data-check'))) {
+        el.querySelectorAll('[data-check]').forEach(c => c.remove());
+        el.setAttribute('data-task', '0');
+        const c = document.createElement('span'); c.setAttribute('data-check', ''); c.setAttribute('contenteditable', 'false');
+        el.insertBefore(c, el.firstChild); setS(c, 'CHECK');
+      }
+      setS(el, el.getAttribute('data-task') === '1' ? 'TASKDONE' : 'TASK');
+      return;
+    }
+    let key = ST[t] ? t : null;
+    if ((t === 'P' || t === 'DIV') && el.parentNode !== root) key = 'PIN';
+    if (key) setS(el, key, el === first);
+    else if (el.getAttribute('style')) el.removeAttribute('style');
+  });
+}
+function plain(s) {
+  return (s || '')
+    .replace(/^#{1,3}\s+|^>\s?|^\s*[-*]\s+(\[[ xX]\]\s+)?|^\s*\d+[.)]\s+/gm, '')
+    .replace(/^(-{3,}|\*{3,})$/gm, '')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/\*\*|==|~~|`/g, '')
+    .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1$2');
+}
+
+function seed() {
+  const n = Date.now();
+  return [
+    { id: 's1', kind: 'aspiration', horizon: 'Someday', created: n - 2 * 36e5, title: 'A small studio by the sea', body: 'One room, north light, a long table. Mornings for **making**, afternoons for walking the shoreline.\n\nNot an escape — a place to do the work I keep postponing.\n\n## First steps\n\n- [x] Open a savings pot for it\n- [ ] Visit the coast in winter, when it’s honest\n- [ ] Sketch the room I want' },
+    { id: 's2', kind: 'idea', horizon: 'This year', created: n - 1 * DAY - 5 * 36e5, title: 'A library of borrowed tools', body: 'Every street owns twelve drills and uses each one twice a year. A shared shelf at the corner café — sign out, return, leave a note about what you built.' },
+    { id: 's3', kind: 'reflection', horizon: 'This year', created: n - 3 * DAY, title: 'What the long walk taught me', body: 'Four hours with no destination. The first hour I planned; the second I worried; somewhere in the third I *simply looked*.\n\n> I mistake motion for progress.\n\nThe walk was slow, and I came home ==clearer than any productive day this month==.' },
+    { id: 's4', kind: 'aspiration', horizon: 'This season', created: n - 6 * DAY, title: 'Run the coastal half', body: 'Twelve weeks. Three runs a week, one of them long and slow. The goal is to finish smiling, not fast.' },
+    { id: 's5', kind: 'idea', horizon: 'This year', created: n - 9 * DAY, title: 'Letters to open in ten years', body: 'Write one letter each birthday, seal it, and date it a decade ahead. A conversation with myself across time.' },
+    { id: 's6', kind: 'reflection', horizon: 'This year', created: n - 14 * DAY, title: 'On saying no more often', body: 'Every yes I give out of guilt is a no to something I actually care about. Practice: wait a day before agreeing to anything new.' },
+  ];
+}
+
+function dateLabel(t) {
+  const d = new Date(t), now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  if (t >= start) return 'Today';
+  if (t >= start - DAY) return 'Yesterday';
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
+const ACT_KEYS = ['bold', 'italic', 'strike', 'mark', 'code', 'h1', 'h2', 'quote', 'ul', 'ol', 'task', 'link'];
+
+class Component extends DCLogic {
+  rootRef = React.createRef();
+  editorRef = React.createRef();
+  scrollRef = React.createRef();
+  colRef = React.createRef();
+  linkRef = React.createRef();
+  state = this.init();
+
+  init() {
+    let entries = null;
+    try { entries = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+    if (!Array.isArray(entries) || !entries.length) entries = seed();
+    entries.sort((a, b) => b.created - a.created);
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(SKEY)); } catch (e) {}
+    const settings = { theme: this.props.theme || 'Paper', font: this.props.writingFont || 'Serif', prompt: this.props.showPrompt ?? true, ...(saved || {}) };
+    return { entries, activeId: entries[0].id, filter: 'all', query: '', focus: false, saving: false, settings, settingsOpen: false, tb: null };
+  }
+
+  componentDidMount() {
+    try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (e) {}
+    this.applyTheme();
+    this.loadEditor();
+    this.onKey = (e) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key.toLowerCase() === 'n') { e.preventDefault(); this.newEntry(); }
+      else if (mod && (e.key === '.' || e.key === '\\')) { e.preventDefault(); this.setState(s => ({ focus: !s.focus })); }
+      else if (mod && e.key === ',') { e.preventDefault(); this.setState(s => ({ settingsOpen: !s.settingsOpen })); }
+      else if (e.key === 'Escape' && this.state.settingsOpen) this.setState({ settingsOpen: false });
+      else if (e.key === 'Escape' && this.state.focus && !this.state.tb) this.setState({ focus: false });
+    };
+    this.onSelChange = () => { if (this.state.tb && this.state.tb.linking) return; this.updateToolbar(); };
+    window.addEventListener('keydown', this.onKey);
+    document.addEventListener('selectionchange', this.onSelChange);
+  }
+  componentDidUpdate(pp, ps) {
+    if (this.props.theme && pp.theme !== this.props.theme) this.setSetting('theme', this.props.theme);
+    if (this.props.writingFont && pp.writingFont !== this.props.writingFont) this.setSetting('font', this.props.writingFont);
+    if (this.props.showPrompt !== undefined && pp.showPrompt !== this.props.showPrompt) this.setSetting('prompt', this.props.showPrompt);
+    this.applyTheme();
+    if (this.loadedId !== this.state.activeId) {
+      this.loadEditor();
+      if (this.scrollRef.current) this.scrollRef.current.scrollTop = 0;
+      if (this.state.tb) this.setState({ tb: null });
+    }
+  }
+  componentWillUnmount() {
+    window.removeEventListener('keydown', this.onKey);
+    document.removeEventListener('selectionchange', this.onSelChange);
+    clearTimeout(this.t);
+  }
+
+  applyTheme() {
+    const el = this.rootRef.current; if (!el) return;
+    const s = this.state.settings;
+    const t = THEMES[s.theme] || THEMES.Paper;
+    for (const k in t) el.style.setProperty(k, t[k]);
+    el.style.setProperty('--write-font', s.font === 'Sans' ? "'Instrument Sans', system-ui, sans-serif" : "'Newsreader', Georgia, serif");
+  }
+  active() { return this.state.entries.find(e => e.id === this.state.activeId); }
+  loadEditor() {
+    const ed = this.editorRef.current, a = this.active(); if (!ed) return;
+    this.loadedId = this.state.activeId;
+    ed.innerHTML = mdToHtml(a ? a.body : '');
+    styleize(ed);
+  }
+  afterEdit() {
+    const ed = this.editorRef.current; if (!ed) return;
+    styleize(ed);
+    if (this.loadedId !== this.state.activeId) return this.loadEditor();
+    const body = htmlToMd(ed), a = this.active();
+    if (a && body !== a.body) this.update({ body });
+    this.updateToolbar();
+  }
+  setSetting(k, v) {
+    const settings = { ...this.state.settings, [k]: v };
+    this.setState({ settings });
+    try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch (e) {}
+  }
+  persist(entries) {
+    clearTimeout(this.t);
+    this.setState({ saving: true });
+    this.t = setTimeout(() => {
+      try { localStorage.setItem(KEY, JSON.stringify(entries)); } catch (e) {}
+      this.setState({ saving: false });
+    }, 600);
+  }
+  update(patch) {
+    const entries = this.state.entries.map(e => e.id === this.state.activeId ? { ...e, ...patch } : e);
+    this.setState({ entries }); this.persist(entries);
+  }
+  focusEditor(atEnd) {
+    const ed = this.editorRef.current; if (!ed) return;
+    ed.focus();
+    const r = document.createRange(); r.selectNodeContents(ed); r.collapse(!atEnd);
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+  }
+  newEntry(title = '', kind) {
+    const k = kind || (this.state.filter !== 'all' ? this.state.filter : 'reflection');
+    const e = { id: 'e' + Date.now(), kind: k, horizon: 'This year', created: Date.now(), title, body: '' };
+    const entries = [e, ...this.state.entries];
+    this.setState({ entries, activeId: e.id, query: '' }); this.persist(entries);
+    setTimeout(() => this.focusEditor(false), 40);
+  }
+  deleteEntry() {
+    const { entries, activeId } = this.state;
+    const i = entries.findIndex(e => e.id === activeId);
+    const rest = entries.filter(e => e.id !== activeId);
+    if (!rest.length) { this.setState({ entries: [] }, () => this.newEntry()); return; }
+    this.setState({ entries: rest, activeId: rest[Math.min(i, rest.length - 1)].id }); this.persist(rest);
+  }
+
+  anc(tags) {
+    const ed = this.editorRef.current, sel = getSelection();
+    if (!ed || !sel.rangeCount) return null;
+    let n = sel.getRangeAt(0).startContainer;
+    while (n && n !== ed) { if (n.nodeType === 1 && tags.includes(n.tagName)) return n; n = n.parentNode; }
+    return null;
+  }
+  exec(cmd, val) { document.execCommand(cmd, false, val); this.afterEdit(); }
+  leaveList() {
+    const li = this.anc(['LI']); if (!li) return;
+    if (li.hasAttribute('data-task')) this.untask(li.parentNode);
+    document.execCommand(li.parentNode.tagName === 'OL' ? 'insertOrderedList' : 'insertUnorderedList');
+  }
+  fmtBlock(tag) {
+    const cur = this.anc(['H1', 'H2', 'H3', 'BLOCKQUOTE']);
+    if (cur && cur.tagName === tag.toUpperCase()) return this.exec('formatBlock', '<p>');
+    this.leaveList();
+    this.exec('formatBlock', '<' + tag + '>');
+  }
+  untask(list) {
+    for (const li of list.children) { li.removeAttribute('data-task'); li.removeAttribute('data-s'); li.querySelectorAll('[data-check]').forEach(c => c.remove()); }
+  }
+  list(kind) {
+    const li = this.anc(['LI']);
+    if (li && li.hasAttribute('data-task') && kind === 'ul') { this.untask(li.parentNode); return this.afterEdit(); }
+    if (this.anc(['H1', 'H2', 'H3', 'BLOCKQUOTE'])) document.execCommand('formatBlock', false, '<p>');
+    this.exec(kind === 'ul' ? 'insertUnorderedList' : 'insertOrderedList');
+  }
+  task() {
+    const li = this.anc(['LI']);
+    if (li && li.hasAttribute('data-task')) { this.untask(li.parentNode); document.execCommand('insertUnorderedList'); return this.afterEdit(); }
+    if (this.anc(['H1', 'H2', 'H3', 'BLOCKQUOTE'])) document.execCommand('formatBlock', false, '<p>');
+    if (!li || li.parentNode.tagName !== 'UL') document.execCommand('insertUnorderedList');
+    const li2 = this.anc(['LI']);
+    if (li2) for (const x of li2.parentNode.children) if (x.tagName === 'LI' && !x.hasAttribute('data-task')) { x.setAttribute('data-task', '0'); x.removeAttribute('data-s'); }
+    this.afterEdit();
+  }
+  toggleWrap(tag) {
+    const sel = getSelection(); if (!sel.rangeCount) return;
+    const r = sel.getRangeAt(0), cur = this.anc([tag.toUpperCase()]), nr = document.createRange();
+    if (cur) {
+      const first = cur.firstChild, last = cur.lastChild;
+      cur.replaceWith(...cur.childNodes);
+      if (first) { nr.setStartBefore(first); nr.setEndAfter(last); sel.removeAllRanges(); sel.addRange(nr); }
+    } else {
+      if (r.collapsed) return;
+      const el = document.createElement(tag); el.appendChild(r.extractContents()); r.insertNode(el);
+      nr.selectNodeContents(el); sel.removeAllRanges(); sel.addRange(nr);
+    }
+    this.afterEdit();
+  }
+  startLink() {
+    if (this.anc(['A'])) {
+      const a = this.anc(['A']), sel = getSelection(), r = document.createRange();
+      r.selectNodeContents(a); sel.removeAllRanges(); sel.addRange(r);
+      return this.exec('unlink');
+    }
+    const sel = getSelection(); if (!sel.rangeCount || sel.isCollapsed) return;
+    this.savedRange = sel.getRangeAt(0).cloneRange();
+    this.setState(s => ({ tb: { ...(s.tb || {}), linking: true } }), () => setTimeout(() => this.linkRef.current && this.linkRef.current.focus(), 0));
+  }
+  endLink(url) {
+    const ed = this.editorRef.current, sel = getSelection();
+    ed.focus();
+    if (this.savedRange) { sel.removeAllRanges(); sel.addRange(this.savedRange); }
+    this.setState(s => ({ tb: s.tb ? { ...s.tb, linking: false } : null }));
+    if (url) { if (!/^[a-z]+:/i.test(url)) url = 'https://' + url; this.exec('createLink', url); }
+    else this.updateToolbar();
+  }
+  updateToolbar() {
+    const ed = this.editorRef.current, col = this.colRef.current, sel = getSelection();
+    if (!ed || !col || !sel.rangeCount || sel.isCollapsed || !ed.contains(sel.anchorNode)) { if (this.state.tb) this.setState({ tb: null }); return; }
+    const r = sel.getRangeAt(0).getBoundingClientRect(), c = col.getBoundingClientRect();
+    const W = 460;
+    let x = (r.left + r.right) / 2 - c.left;
+    x = Math.max(W / 2 + 8, Math.min(c.width - W / 2 - 8, x));
+    const y = r.top - c.top - 48;
+    const li = this.anc(['LI']), q = c2 => { try { return document.queryCommandState(c2); } catch (e) { return false; } };
+    const act = {
+      bold: q('bold'), italic: q('italic'), strike: q('strikeThrough'), mark: !!this.anc(['MARK']), code: !!this.anc(['CODE']),
+      h1: !!this.anc(['H1']), h2: !!this.anc(['H2']), quote: !!this.anc(['BLOCKQUOTE']),
+      ul: !!li && li.parentNode.tagName === 'UL' && !li.hasAttribute('data-task'), ol: !!li && li.parentNode.tagName === 'OL', task: !!li && li.hasAttribute('data-task'),
+      link: !!this.anc(['A']),
+    };
+    const p = this.state.tb;
+    if (p && !p.linking && p.x === x && p.y === y && ACT_KEYS.every(k => p.act && p.act[k] === act[k])) return;
+    this.setState({ tb: { x, y, act, linking: false } });
+  }
+  blockText(blk) {
+    const sel = getSelection(), r = sel.getRangeAt(0), pre = document.createRange();
+    pre.setStart(blk, 0); pre.setEnd(r.startContainer, r.startOffset);
+    return { pre, txt: pre.toString().replace(/\u00a0/g, ' ') };
+  }
+  onEdKey(e) {
+    const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
+    if (mod && k === 'u') { e.preventDefault(); return; }
+    if (mod && e.shiftKey && k === 'h') { e.preventDefault(); return this.toggleWrap('mark'); }
+    if (mod && e.shiftKey && k === 'x') { e.preventDefault(); return this.exec('strikeThrough'); }
+    if (mod && k === 'k') { e.preventDefault(); return this.startLink(); }
+    if (mod || e.altKey) return;
+    const sel = getSelection(); if (!sel.rangeCount || !sel.isCollapsed) return;
+    const ed = this.editorRef.current;
+    if (e.key === ' ') {
+      let blk = this.anc(['P', 'DIV', 'LI', 'H1', 'H2', 'H3', 'BLOCKQUOTE']);
+      if (!blk) { document.execCommand('formatBlock', false, '<p>'); blk = this.anc(['P']); }
+      if (!blk || (blk.tagName !== 'P' && blk.tagName !== 'DIV') || blk.parentNode !== ed) return;
+      const { pre, txt } = this.blockText(blk);
+      const map = { '#': 'h1', '##': 'h2', '###': 'h3', '>': 'blockquote', '-': 'ul', '*': 'ul', '1.': 'ol', '1)': 'ol', '[]': 'task', '[ ]': 'task' };
+      const kind = map[txt]; if (!kind) return;
+      e.preventDefault();
+      sel.removeAllRanges(); sel.addRange(pre); document.execCommand('delete');
+      if (kind === 'ul' || kind === 'ol') return this.exec(kind === 'ul' ? 'insertUnorderedList' : 'insertOrderedList');
+      if (kind === 'task') return this.task();
+      return this.exec('formatBlock', '<' + kind + '>');
+    }
+    if (e.key === 'Enter' && !e.shiftKey) {
+      const blk = this.anc(['P', 'DIV']);
+      if (blk && blk.parentNode === ed && blk.textContent.trim() === '---') {
+        e.preventDefault();
+        const r = document.createRange(); r.selectNodeContents(blk); sel.removeAllRanges(); sel.addRange(r);
+        document.execCommand('delete');
+        return this.exec('insertHorizontalRule');
+      }
+    }
+    if (e.key === 'Backspace') {
+      const blk = this.anc(['H1', 'H2', 'H3', 'BLOCKQUOTE']);
+      if (blk && this.blockText(blk).txt === '') { e.preventDefault(); return this.exec('formatBlock', '<p>'); }
+    }
+  }
+  onEdPaste(e) {
+    e.preventDefault();
+    const text = (e.clipboardData || window.clipboardData).getData('text/plain'); if (!text) return;
+    if (text.includes('\n')) document.execCommand('insertHTML', false, mdToHtml(text));
+    else document.execCommand('insertText', false, text);
+    this.afterEdit();
+  }
+  onEdMouseDown(e) {
+    const c = e.target.closest && e.target.closest('[data-check]'); if (!c) return;
+    e.preventDefault();
+    const li = c.parentNode;
+    li.setAttribute('data-task', li.getAttribute('data-task') === '1' ? '0' : '1');
+    this.afterEdit();
+  }
+
+  renderVals() {
+    const { entries, activeId, filter, query, focus, saving, settings, settingsOpen, tb } = this.state;
+    const active = entries.find(e => e.id === activeId) || entries[0] || { kind: 'reflection', title: '', body: '', created: Date.now() };
+    const q = query.trim().toLowerCase();
+    const visible = entries.filter(e => (filter === 'all' || e.kind === filter) && (!q || (e.title + ' ' + plain(e.body)).toLowerCase().includes(q)));
+    const text = plain(active.body).trim();
+    const words = text ? text.split(/\s+/).length : 0;
+    const prompt = PROMPTS[Math.floor(Date.now() / DAY) % PROMPTS.length];
+    const filterDefs = [{ id: 'all', label: 'All' }, ...KINDS.map(k => ({ id: k.id, label: k.plural }))];
+
+    return {
+      rootRef: this.rootRef, editorRef: this.editorRef, scrollRef: this.scrollRef, colRef: this.colRef, linkRef: this.linkRef,
+      listW: focus ? '0px' : '300px',
+      focus,
+      chromeOpacity: focus ? 0.35 : 1,
+      totalLabel: entries.length + (entries.length === 1 ? ' entry' : ' entries'),
+      query,
+      onQuery: e => this.setState({ query: e.target.value }),
+      onNew: () => this.newEntry(),
+      onToggleFocus: () => this.setState(s => ({ focus: !s.focus })),
+      showPrompt: !!settings.prompt,
+      prompt,
+      onPrompt: () => this.newEntry(prompt, 'reflection'),
+      filters: filterDefs.map(f => ({
+        label: f.label,
+        color: filter === f.id ? 'var(--ink)' : 'var(--ink3)',
+        underline: filter === f.id ? 'var(--ink)' : 'transparent',
+        onClick: () => this.setState({ filter: f.id }),
+      })),
+      items: visible.map(e => {
+        const k = KINDS.find(x => x.id === e.kind) || KINDS[0];
+        const ex = plain(e.body).replace(/\s+/g, ' ').trim();
+        return {
+          title: e.title || 'Untitled',
+          excerpt: ex ? ex.slice(0, 140) : 'Empty page',
+          kindLabel: e.kind === 'aspiration' ? k.label + ' · ' + (e.horizon || 'This year') : k.label,
+          dot: k.color,
+          dateLabel: dateLabel(e.created),
+          bg: e.id === active.id ? 'var(--active)' : 'transparent',
+          onClick: () => this.setState({ activeId: e.id }),
+        };
+      }),
+      noResults: visible.length === 0,
+      kinds: KINDS.map(k => {
+        const on = active.kind === k.id;
+        return {
+          label: k.label, color: on ? k.color : 'var(--ink3)',
+          bg: on ? 'var(--raised)' : 'transparent',
+          text: on ? 'var(--ink)' : 'var(--ink2)',
+          shadow: on ? '0 1px 2px rgba(0,0,0,0.08), 0 0 0 0.5px var(--line)' : 'none',
+          onClick: () => this.update({ kind: k.id }),
+        };
+      }),
+      isAspiration: active.kind === 'aspiration',
+      horizons: HORIZONS.map(h => ({
+        label: h,
+        color: (active.horizon || 'This year') === h ? 'var(--accent)' : 'var(--ink3)',
+        onClick: () => this.update({ horizon: h }),
+      })),
+      longDate: new Date(active.created).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }),
+      title: active.title,
+      onTitle: e => this.update({ title: e.target.value }),
+      onTitleKey: e => { if (e.key === 'Enter') { e.preventDefault(); this.focusEditor(false); } },
+      isEmpty: !active.body.trim(),
+      onEdInput: () => this.afterEdit(),
+      onEdKey: e => this.onEdKey(e),
+      onEdPaste: e => this.onEdPaste(e),
+      onEdMouseDown: e => this.onEdMouseDown(e),
+      onEdClick: e => { const a = e.target.closest && e.target.closest('a'); if (a && (e.metaKey || e.ctrlKey)) window.open(a.href, '_blank', 'noopener'); },
+      tbShow: !!tb,
+      tbLinking: !!(tb && tb.linking),
+      tbButtons: !(tb && tb.linking),
+      tbX: (tb ? tb.x : 0) + 'px',
+      tbY: (tb ? tb.y : 0) + 'px',
+      act: Object.fromEntries(ACT_KEYS.map(k => [k, tb && tb.act && tb.act[k] ? 'var(--accent)' : 'var(--ink2)'])),
+      actBg: Object.fromEntries(ACT_KEYS.map(k => [k, tb && tb.act && tb.act[k] ? 'var(--hover)' : 'transparent'])),
+      keepSel: e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); },
+      onLinkKey: e => {
+        if (e.key === 'Enter') { e.preventDefault(); this.endLink(e.target.value.trim()); }
+        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.endLink(''); }
+      },
+      fmt: {
+        bold: () => this.exec('bold'), italic: () => this.exec('italic'), strike: () => this.exec('strikeThrough'),
+        mark: () => this.toggleWrap('mark'), code: () => this.toggleWrap('code'),
+        h1: () => this.fmtBlock('h1'), h2: () => this.fmtBlock('h2'), quote: () => this.fmtBlock('blockquote'),
+        ul: () => this.list('ul'), ol: () => this.list('ol'), task: () => this.task(), link: () => this.startLink(),
+      },
+      settingsOpen,
+      onOpenSettings: () => this.setState({ settingsOpen: true }),
+      onCloseSettings: () => this.setState({ settingsOpen: false }),
+      stop: e => e.stopPropagation(),
+      themeCards: [
+        { id: 'Paper', label: 'Paper', sub: 'Warm daylight', bg: '#F6F3EC', side: '#EFEBE3', ink: '#2A2724', soft: '#D9D3C8' },
+        { id: 'Night', label: 'Night', sub: 'Low light, late hours', bg: '#1D1C1A', side: '#191816', ink: '#EAE5DB', soft: '#3A3733' },
+      ].map(c => ({ ...c, ring: settings.theme === c.id ? 'var(--accent)' : 'var(--line)', ringW: settings.theme === c.id ? '2px' : '1px', onClick: () => this.setSetting('theme', c.id) })),
+      fontOptions: [
+        { id: 'Serif', family: "'Newsreader', Georgia, serif", label: 'Newsreader' },
+        { id: 'Sans', family: "'Instrument Sans', system-ui, sans-serif", label: 'Instrument Sans' },
+      ].map(f => ({ ...f, bg: settings.font === f.id ? 'var(--raised)' : 'transparent', text: settings.font === f.id ? 'var(--ink)' : 'var(--ink2)', shadow: settings.font === f.id ? '0 1px 2px rgba(0,0,0,0.08), 0 0 0 0.5px var(--line)' : 'none', onClick: () => this.setSetting('font', f.id) })),
+      promptTrack: settings.prompt ? 'var(--accent)' : 'var(--active)',
+      promptKnob: settings.prompt ? 'translateX(16px)' : 'translateX(0)',
+      onTogglePrompt: () => this.setSetting('prompt', !settings.prompt),
+      wordsLabel: words + (words === 1 ? ' word' : ' words'),
+      readLabel: Math.max(1, Math.round(words / 220)) + ' min read',
+      saveLabel: saving ? 'Saving…' : 'Saved',
+      onDelete: () => this.deleteEntry(),
+    };
+  }
+}
+</script>
+</body>
+</html>
