@@ -107,8 +107,10 @@ final class EditorCoordinator: NSObject, UITextViewDelegate, NSTextStorageDelega
 
     // MARK: Text storage
 
-    func textStorage(_ textStorage: NSTextStorage, didProcessEditing editedMask: NSTextStorage.EditActions, range editedRange: NSRange, changeInLength delta: Int) {
-        if editedMask.contains(.editedCharacters) { styler.apply(to: textStorage) }
+    // NSTextStorageDelegate isn't main-actor isolated, but text storage edits only happen on the main thread.
+    nonisolated func textStorage(_ textStorage: NSTextStorage, didProcessEditing editedMask: NSTextStorage.EditActions, range editedRange: NSRange, changeInLength delta: Int) {
+        guard editedMask.contains(.editedCharacters) else { return }
+        MainActor.assumeIsolated { styler.apply(to: textStorage) }
     }
 
     // MARK: Typing

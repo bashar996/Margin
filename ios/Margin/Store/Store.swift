@@ -17,7 +17,7 @@ final class Store {
     @ObservationIgnored private var dirty = false
     let directory: URL
 
-    static var defaultDirectory: URL {
+    nonisolated static var defaultDirectory: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Margin", isDirectory: true)
     }
