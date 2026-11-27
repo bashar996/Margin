@@ -6,6 +6,12 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		C1B48E16D2F0FE45A787341A /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = ADA3DE4368D22E661A9BAF00 /* FirebaseAuth */; };
+		3CF4F6F5841EF458A64BAB1F /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = 0864A56D947677F1BCD5BA79 /* FirebaseFirestore */; };
+		C7715AD618DF4E15F46FF9EB /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = 4D45D1ABFF27C4BCA66E0021 /* GoogleSignIn */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		D43A8428613AACA8EF053968 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -39,6 +45,9 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C1B48E16D2F0FE45A787341A /* FirebaseAuth in Frameworks */,
+				3CF4F6F5841EF458A64BAB1F /* FirebaseFirestore in Frameworks */,
+				C7715AD618DF4E15F46FF9EB /* GoogleSignIn in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -90,6 +99,9 @@
 			);
 			name = Margin;
 			packageProductDependencies = (
+				ADA3DE4368D22E661A9BAF00 /* FirebaseAuth */,
+				0864A56D947677F1BCD5BA79 /* FirebaseFirestore */,
+				4D45D1ABFF27C4BCA66E0021 /* GoogleSignIn */,
 			);
 			productName = Margin;
 			productReference = FECE9AD968E0D20B1470AF2F /* Margin.app */;
@@ -146,6 +158,10 @@
 			);
 			mainGroup = 27CC1F557B1347A91444DFEC;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				F6E26C39BE3AA349EDAD0F29 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+				7BB228D727465D66A00BC4EB /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 485382F9601280D45AE65962 /* Products */;
 			projectDirPath = "";
@@ -264,6 +280,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Margin;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -292,6 +309,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Margin;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -376,6 +394,43 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		F6E26C39BE3AA349EDAD0F29 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 13.2.0;
+			};
+		};
+		7BB228D727465D66A00BC4EB /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google/GoogleSignIn-iOS";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 10.1.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		ADA3DE4368D22E661A9BAF00 /* FirebaseAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F6E26C39BE3AA349EDAD0F29 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAuth;
+		};
+		0864A56D947677F1BCD5BA79 /* FirebaseFirestore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F6E26C39BE3AA349EDAD0F29 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseFirestore;
+		};
+		4D45D1ABFF27C4BCA66E0021 /* GoogleSignIn */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 7BB228D727465D66A00BC4EB /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
+			productName = GoogleSignIn;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = F3AE6FFC00A54D0AB6B4AA59 /* Project object */;
 }

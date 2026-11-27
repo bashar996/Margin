@@ -16,9 +16,13 @@ With a free Apple ID the app stops opening after 7 days; plug the phone in and p
 
 To try it without a phone, pick an iPhone simulator from the device menu and press ⌘R.
 
+## Sync
+
+To turn on sync, follow **Sync (Firebase)** in the main [README](../README.md): you'll add `GoogleService-Info.plist` to `ios/Margin/` and put its `REVERSED_CLIENT_ID` in `ios/Config/Info.plist`. Without those files the app still builds and runs; Settings just says sync isn't set up. The first build after this change downloads the Firebase and Google Sign-In packages, which takes a few minutes.
+
 ## Tests
 
-Press **⌘U** in Xcode. The tests cover the Markdown helpers, the editing rules (lists, checklists, the format bar), the entry list logic, saving and loading (including reading files written by the desktop app), the text styling and Markdown/PDF export.
+Press **⌘U** in Xcode. The tests cover the Markdown helpers, the editing rules (lists, checklists, the format bar), the entry list logic, saving and loading (including reading files written by the desktop app), the text styling, Markdown/PDF export, and the sync merge rules and encryption (including a test vector shared with the desktop app's tests, so both apps are known to encrypt identically).
 
 ## How it's built
 
@@ -27,6 +31,7 @@ Press **⌘U** in Xcode. The tests cover the Markdown helpers, the editing rules
 - `Margin/Editor/`: the writing view. It's a TextKit 1 `UITextView` over the Markdown text: `MarkdownStyler` styles it, `MarginLayoutManager` hides the syntax and draws bullets, checkboxes and dividers, `FormatBar` is the bar above the keyboard.
 - `Margin/Views/`: the entry list, the editor page and Settings.
 - `Margin/Export/`: Markdown and PDF export for the share sheet.
+- `Margin/Sync/`: Firebase sync (`SyncService`), encryption and the Keychain (`SyncCrypto`). The merge rules are in `Margin/Core/SyncPlan.swift`.
 - `Margin/Resources/Fonts/`: Instrument Serif, Instrument Sans and Newsreader (SIL Open Font License, see `Fonts-OFL.txt`).
 
 The project uses Xcode 16's folder-synced groups: any file added under `Margin/` or `MarginTests/` is picked up automatically.

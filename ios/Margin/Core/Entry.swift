@@ -16,6 +16,8 @@ struct Entry: Codable, Identifiable, Equatable {
     var archived: Bool?
     /// Milliseconds since 1970 of the last change; used by sync.
     var updated: Double?
+    /// Set on a synced copy that left out a cover image too large to sync; the local cover is kept.
+    var coverNotSynced: Bool?
 
     var isPinned: Bool { pinned ?? false }
     var isArchived: Bool { archived ?? false }
@@ -54,6 +56,15 @@ struct Settings: Codable, Equatable {
 struct Meta: Codable, Equatable {
     /// Set once the sample entries for on-this-day, links and tags have been added.
     var seedV2: Bool?
+    /// Deleted entry ids and when they were deleted, so sync removes them everywhere.
+    var tombstones: [String: Double]?
+}
+
+/// One saved version of an entry, as in the desktop app's `history.json`.
+struct Snapshot: Codable, Equatable {
+    var t: Double
+    var title: String
+    var body: String
 }
 
 func nowMillis() -> Double { (Date().timeIntervalSince1970 * 1000).rounded() }

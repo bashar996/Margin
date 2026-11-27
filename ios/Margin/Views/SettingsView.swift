@@ -39,6 +39,8 @@ struct SettingsView: View {
                         toggle("On this day", sub: "Resurface what you wrote a month or a year ago", isOn: $store.settings.otd)
                     }
 
+                    SyncSettingsView()
+
                     VStack(alignment: .leading, spacing: 14) {
                         Text("WRITING SHORTCUTS").font(.margin(Fonts.ui, 11)).tracking(0.9).foregroundStyle(ink3)
                         Text("Type at the start of a line, then a space.")

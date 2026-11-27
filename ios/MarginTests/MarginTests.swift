@@ -1,4 +1,5 @@
 import XCTest
+import CryptoKit
 import UIKit
 @testable import Margin
 
@@ -270,5 +271,120 @@ final class ExporterTests: XCTestCase {
         XCTAssertTrue(md.hasPrefix("# A small studio by the sea\n\nOne room"))
         let pdf = try Data(contentsOf: Exporter.pdf(e, family: Fonts.text))
         XCTAssertEqual(String(data: pdf.prefix(5), encoding: .ascii), "%PDF-")
+    }
+}
+
+// MARK: - Sync (same cases as tests/syncCore.test.js in the desktop app)
+
+final class SyncPlanTests: XCTestCase {
+    private func e(_ id: String, _ updated: Double?, body: String = "") -> Entry {
+        Entry(id: id, kind: "idea", created: 1, title: id, body: body, updated: updated)
+    }
+    private func doc(_ updated: Double, _ entry: Entry?, deleted: Bool = false) -> RemoteDoc {
+        RemoteDoc(updated: updated, deleted: deleted, entry: entry)
+    }
+
+    func testNewerRemoteWinsAndLocalVersionIsKept() {
+        let p = SyncPlan.make(local: [e("a", 10, body: "mine")], tombstones: [:], remote: ["a": doc(20, e("a", 20, body: "theirs"))], full: false)
+        XCTAssertEqual(p.upserts.map(\.body), ["theirs"])
+        XCTAssertEqual(p.overwritten.map(\.body), ["mine"])
+        XCTAssertEqual(p.pushEntries, [])
+    }
+
+    func testNoHistoryCopyWhenOnlyTimestampDiffers() {
+        let p = SyncPlan.make(local: [e("a", 10)], tombstones: [:], remote: ["a": doc(20, e("a", 20))], full: false)
+        XCTAssertEqual(p.upserts.count, 1)
+        XCTAssertEqual(p.overwritten, [])
+    }
+
+    func testNewerLocalIsPushedAndEqualIsIgnored() {
+        let p = SyncPlan.make(local: [e("a", 30), e("b", 5)], tombstones: [:], remote: ["a": doc(20, e("a", 20)), "b": doc(5, e("b", 5))], full: false)
+        XCTAssertEqual(p.pushEntries.map(\.id), ["a"])
+        XCTAssertEqual(p.upserts, [])
+    }
+
+    func testRemoteDeletions() {
+        XCTAssertEqual(SyncPlan.make(local: [e("a", 10)], tombstones: [:], remote: ["a": doc(20, nil, deleted: true)], full: false).deletes,
+                       [Tombstone(id: "a", updated: 20)])
+        let older = SyncPlan.make(local: [e("a", 30)], tombstones: [:], remote: ["a": doc(20, nil, deleted: true)], full: false)
+        XCTAssertEqual(older.deletes, [])
+        XCTAssertEqual(older.pushEntries.map(\.id), ["a"])
+    }
+
+    func testLocalDeletionIsNotUndoneByOlderRemote() {
+        let p = SyncPlan.make(local: [], tombstones: ["a": 50], remote: ["a": doc(40, e("a", 40))], full: false)
+        XCTAssertEqual(p.upserts, [])
+        XCTAssertEqual(p.pushTombstones, [Tombstone(id: "a", updated: 50)])
+        let newer = SyncPlan.make(local: [], tombstones: ["a": 50], remote: ["a": doc(60, e("a", 60))], full: false)
+        XCTAssertEqual(newer.upserts.map(\.id), ["a"])
+    }
+
+    func testFullSyncPushesLocalOnlyData() {
+        XCTAssertEqual(SyncPlan.make(local: [e("a", 10)], tombstones: ["gone": 7], remote: [:], full: false), SyncPlan())
+        let full = SyncPlan.make(local: [e("a", 10)], tombstones: ["gone": 7], remote: [:], full: true)
+        XCTAssertEqual(full.pushEntries.map(\.id), ["a"])
+        XCTAssertEqual(full.pushTombstones, [Tombstone(id: "gone", updated: 7)])
+    }
+
+    func testMissingUpdatedFallsBackToCreated() {
+        XCTAssertEqual(updatedAt(e("a", nil)), 1)
+    }
+}
+
+final class SyncCryptoTests: XCTestCase {
+    // The desktop app's tests check this exact vector, so both apps produce the same bytes.
+    func testSharedCrossPlatformVector() throws {
+        let salt = Data((1...16).map { UInt8($0) })
+        let nonce = Data((0..<12).map { UInt8(0xA0 + $0) })
+        let raw = try SyncCrypto.deriveKey("correct horse battery", salt: salt)
+        XCTAssertEqual(raw.map { String(format: "%02x", $0) }.joined(), "2e7cecab317547072441ba3a11f656e8e5d5c659ae2b1c27bef4dc3c8d2374dc")
+        let key = SymmetricKey(data: raw)
+        let blob = try SyncCrypto.seal(#"{"id":"e1","title":"Café ☾"}"#, key: key, nonce: nonce)
+        XCTAssertEqual(blob, "oKGio6Slpqeoqaqr/POsLXRifzIimyeZtV+xQtGNyWBPRKuIrwzv53LUFZg7blEZlN0/e9G3xRxlBF0=")
+        XCTAssertEqual(try SyncCrypto.open(blob, key: key), #"{"id":"e1","title":"Café ☾"}"#)
+    }
+
+    func testWrongKeyFails() throws {
+        let salt = SyncCrypto.randomBytes(16)
+        let right = SymmetricKey(data: try SyncCrypto.deriveKey("hunter2", salt: salt, iterations: 1000))
+        let wrong = SymmetricKey(data: try SyncCrypto.deriveKey("hunter3", salt: salt, iterations: 1000))
+        let check = try SyncCrypto.seal(SyncCrypto.checkText, key: right)
+        XCTAssertTrue(SyncCrypto.verify(right, check: check))
+        XCTAssertFalse(SyncCrypto.verify(wrong, check: check))
+    }
+}
+
+@MainActor
+final class StoreSyncTests: XCTestCase {
+    private var dir: URL!
+    override func setUp() { super.setUp(); dir = FileManager.default.temporaryDirectory.appendingPathComponent("margin-sync-" + UUID().uuidString) }
+    override func tearDown() { try? FileManager.default.removeItem(at: dir); super.tearDown() }
+
+    func testDeleteLeavesMarker() {
+        let store = Store(directory: dir)
+        store.delete("s2")
+        XCTAssertNotNil(store.tombstones["s2"])
+        XCTAssertNotNil(Store(directory: dir).tombstones["s2"], "markers are saved")
+    }
+
+    func testApplyRemoteKeepsOverwrittenVersionAndCover() {
+        let store = Store(directory: dir)
+        let mine = store.entry("s1")!
+        var theirs = mine
+        theirs.body = "Changed on the Mac"
+        theirs.updated = updatedAt(mine) + 1000
+        theirs.cover = nil
+        theirs.coverNotSynced = true
+        var plan = SyncPlan()
+        plan.upserts = [theirs]
+        plan.overwritten = [mine]
+        plan.deletes = [Tombstone(id: "s2", updated: 99)]
+        store.applyRemote(plan)
+        XCTAssertEqual(store.entry("s1")?.body, "Changed on the Mac")
+        XCTAssertEqual(store.entry("s1")?.cover, mine.cover, "a cover too big to sync stays")
+        XCTAssertNil(store.entry("s1")?.coverNotSynced)
+        XCTAssertEqual(store.versions("s1").last?.body, mine.body)
+        XCTAssertNil(store.entry("s2"))
+        XCTAssertEqual(store.tombstones["s2"], 99)
     }
 }

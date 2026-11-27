@@ -1,16 +1,24 @@
+import GoogleSignIn
 import SwiftUI
 
 @main
 struct MarginApp: App {
-    @State private var store = Store()
+    @State private var store: Store
+    @State private var sync: SyncService
 
     init() {
         Fonts.register()
+        let store = Store()
+        _store = State(initialValue: store)
+        _sync = State(initialValue: SyncService(store: store))
     }
 
     var body: some Scene {
         WindowGroup {
-            RootView().environment(store)
+            RootView()
+                .environment(store)
+                .environment(sync)
+                .onOpenURL { url in GIDSignIn.sharedInstance.handle(url) }
         }
     }
 }

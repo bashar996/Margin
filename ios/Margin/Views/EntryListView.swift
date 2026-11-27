@@ -3,6 +3,7 @@ import SwiftUI
 /// The sidebar: brand, kind filters, tags, today's prompt, on-this-day and the entries.
 struct EntryListView: View {
     @Environment(Store.self) private var store
+    @Environment(SyncService.self) private var sync
     @Environment(\.palette) private var palette
     @State private var query = ""
     @State private var filter = "all"
@@ -83,7 +84,7 @@ struct EntryListView: View {
             }
         }
         .sheet(isPresented: $settingsOpen) {
-            SettingsView().environment(store).environment(\.palette, palette)
+            SettingsView().environment(store).environment(sync).environment(\.palette, palette)
         }
         .confirmationDialog(
             "Delete “\(pendingDelete.map { $0.title.isEmpty ? "Untitled" : $0.title } ?? "")”?",

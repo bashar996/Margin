@@ -12,6 +12,9 @@ final class Store {
     var selectedID: String?
 
     @ObservationIgnored private var meta = Meta()
+    @ObservationIgnored private var history: [String: [Snapshot]] = [:]
+    /// Called after entries are saved, so sync can push what changed.
+    @ObservationIgnored var onSaved: (() -> Void)?
     @ObservationIgnored private var days: Set<String> = []
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var dirty = false
@@ -50,6 +53,7 @@ final class Store {
         settings = read(Settings.self, "settings") ?? Settings()
         meta = read(Meta.self, "meta") ?? Meta()
         days = Set(read([String].self, "days") ?? [])
+        history = read([String: [Snapshot]].self, "history") ?? [:]
         var list = read([Entry].self, "entries") ?? []
         var seeded = false
         if list.isEmpty { list = Content.seed(now: now); seeded = true }
@@ -67,6 +71,7 @@ final class Store {
         guard dirty else { return }
         dirty = false
         write("entries", entries)
+        onSaved?()
     }
 
     private func scheduleSave() {
@@ -111,8 +116,52 @@ final class Store {
 
     func delete(_ id: String) {
         entries.removeAll { $0.id == id }
+        var t = tombstones
+        t[id] = nowMillis()
+        meta.tombstones = t
+        write("meta", meta)
         if selectedID == id { selectedID = nil }
         scheduleSave()
+    }
+
+    // MARK: Sync
+
+    var tombstones: [String: Double] { meta.tombstones ?? [:] }
+
+    /// Saved versions of an entry, oldest first.
+    func versions(_ id: String) -> [Snapshot] { history[id] ?? [] }
+
+    /// Keeps a copy of an entry in its version history (at most 40 per entry).
+    func keepVersion(_ e: Entry) {
+        guard !e.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !e.title.isEmpty else { return }
+        var list = history[e.id] ?? []
+        if let last = list.last, last.title == e.title, last.body == e.body { return }
+        list.append(Snapshot(t: nowMillis(), title: e.title, body: e.body))
+        if list.count > 40 { list.removeFirst(list.count - 40) }
+        history[e.id] = list
+        write("history", history)
+    }
+
+    /// Applies changes from another device. A local version that lost to a newer one goes to version history.
+    func applyRemote(_ p: SyncPlan) {
+        for old in p.overwritten { keepVersion(old) }
+        var byId: [String: Entry] = [:]
+        for e in entries { byId[e.id] = e }
+        var t = tombstones
+        for r in p.upserts {
+            var next = r
+            if next.coverNotSynced == true { next.coverNotSynced = nil; next.cover = byId[r.id]?.cover }
+            byId[r.id] = next
+            t[r.id] = nil
+        }
+        for d in p.deletes { byId[d.id] = nil; t[d.id] = d.updated }
+        meta.tombstones = t
+        write("meta", meta)
+        entries = byId.values.sorted { $0.created > $1.created }
+        if let s = selectedID, byId[s] == nil { selectedID = nil }
+        dirty = true
+        saveTask?.cancel()
+        saveNow()
     }
 
     private func logDay() {

@@ -1,0 +1,10 @@
+rules_version = '2';
+// Each signed-in account can read and write only its own data. Entries are encrypted on the
+// device before upload, so even this data is unreadable without the account's passphrase.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}

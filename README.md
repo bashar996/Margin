@@ -8,12 +8,27 @@ npm run dev     # Vite + Electron with hot reload
 npm start       # build, then run the built app
 npm run dist    # package the app into release/
 npm run web     # renderer only, in a browser (saves to localStorage)
+npm test        # sync logic and encryption tests
 ```
 
 - `electron/main.cjs`: window, app menu (⌘N new entry, ⌘P quick switcher, ⌘, settings, ⌘. focus mode), storage and export (Markdown, and real PDFs via `printToPDF`). Data lives in the user data folder (macOS: `~/Library/Application Support/Margin`) as `entries.json`, `settings.json`, `history.json` (version history), `days.json` (days written) and `meta.json`.
 - `electron/preload.cjs`: the small `window.margin` bridge the renderer uses.
 - `src/App.jsx`: the whole interface. `src/markdown.js` converts between stored Markdown and the formatted editor. `src/sound.js` generates the ambient sounds.
 - Fonts (Instrument Serif, Instrument Sans, Newsreader) are bundled, so the app works offline.
+
+## Sync (Firebase)
+
+Both apps sync entries through Firebase: you sign in with Google, choose a passphrase on the first device, and enter it once on each other device. Entries are encrypted on the device (AES-256-GCM, key derived from the passphrase with PBKDF2-SHA256, 310,000 rounds) before they're uploaded; the server only sees each entry's id, when it last changed and whether it was deleted. The newest change wins, and the version it replaces is kept in that entry's version history.
+
+The Firebase settings are kept out of git because this repository is public. One-time setup (about 10 minutes):
+
+1. **Create the project.** Go to <https://console.firebase.google.com>, click **Create a project**, name it (e.g. "Margin"). Google Analytics isn't needed.
+2. **Turn on Google sign-in.** In the project: **Build → Authentication → Get started → Sign-in method → Google → Enable**, choose your support email, **Save**.
+3. **Create the database.** **Build → Firestore Database → Create database**, pick a location near you, start in **production mode**. Then open the **Rules** tab, replace everything with the contents of [`firestore.rules`](firestore.rules) and click **Publish**.
+4. **iPhone app.** **Project settings** (gear icon) → **Your apps → Add app → iOS**. Bundle ID: `app.margin.journal` (or the one you set in Xcode). Download **GoogleService-Info.plist** and put it in `ios/Margin/`. Open it, copy the value of `REVERSED_CLIENT_ID`, and paste it over `com.googleusercontent.apps.REPLACE-WITH-YOUR-REVERSED-CLIENT-ID` in `ios/Config/Info.plist`.
+5. **Mac app — Firebase.** **Project settings → Your apps → Add app → Web** (no hosting). Copy `apiKey`, `authDomain`, `projectId` and `appId` from the config it shows into a new file `config/firebase.desktop.json`, using [`config/firebase.desktop.example.json`](config/firebase.desktop.example.json) as the template.
+6. **Mac app — Google sign-in.** Open <https://console.cloud.google.com/apis/credentials> and select the same project at the top. **Create credentials → OAuth client ID → Application type: Desktop app**, name it "Margin Mac", **Create**. Copy the **Client ID** and **Client secret** into `googleDesktopClient` in `config/firebase.desktop.json`. (If Google asks you to configure the consent screen first: External, app name "Margin", your email, and add yourself as a test user.)
+7. **Rebuild.** Mac: `npm run dist` (the settings are built into the app). iPhone: build and run from Xcode. Then **Settings → Sync → Sign in with Google** on each device.
 
 ---
 
