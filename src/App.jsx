@@ -6,6 +6,7 @@ import {
 import { mdToHtml, htmlToMd, styleize, plain, esc } from './markdown.js';
 import { store, platform } from './store.js';
 import { Ambient } from './sound.js';
+import { Sync } from './sync.js';
 import * as Icon from './icons.jsx';
 
 const isMac = platform === 'darwin';
@@ -115,7 +116,9 @@ export default class App extends React.Component {
       tb: null, slash: null, picker: null, headHover: false, coverHover: false, tag: null, showArchived: false,
       moreOpen: false, soundOpen: false, sound: 'off', switcherOpen: false, swQuery: '', swI: 0, streakOpen: false,
       historyOpen: false, verSel: 0, hand: null, drop: null, tocActive: 0, tocHover: false,
+      sync: { state: 'unavailable' }, pass1: '', pass2: '', passError: null, passBusy: false,
     };
+    this.meta.tombstones = this.meta.tombstones || {};
   }
 
   componentDidMount() {
@@ -123,6 +126,12 @@ export default class App extends React.Component {
     if (this.seeded) { store.save('entries', this.state.entries); store.save('meta', this.meta); }
     this.applyTheme();
     this.loadEditor();
+    this.sync = new Sync({
+      bridge: window.margin,
+      getLocal: () => ({ entries: this.state.entries, tombstones: this.meta.tombstones }),
+      apply: p => this.applyRemote(p),
+      onChange: sync => this.setState({ sync }),
+    });
     this.offMenu = store.onMenu(cmd => {
       if (cmd === 'new') this.newEntry();
       else if (cmd === 'focus') this.toggleFocus();
@@ -264,12 +273,13 @@ export default class App extends React.Component {
       this.pending = null;
       try { await store.save('entries', entries); } catch (e) { console.error('Could not save entries', e); }
       if (!this.pending) this.setState({ saving: false });
+      if (this.sync) this.sync.pushLocal();
     }, 600);
   }
   update(patch) {
     const cur = this.active();
     if (cur && ('body' in patch || 'title' in patch)) { this.snap(cur); this.logDay(); }
-    const entries = this.state.entries.map(e => e.id === this.state.activeId ? { ...e, ...patch } : e);
+    const entries = this.state.entries.map(e => e.id === this.state.activeId ? { ...e, ...patch, updated: Date.now() } : e);
     this.setState({ entries }); this.persist(entries);
   }
   focusEditor(atEnd) {
@@ -280,7 +290,7 @@ export default class App extends React.Component {
   }
   newEntry(title = '', kind) {
     const k = kind || (this.state.filter !== 'all' ? this.state.filter : 'reflection');
-    const e = { id: 'e' + Date.now(), kind: k, horizon: 'This year', created: Date.now(), title, body: '' };
+    const e = { id: 'e' + Date.now(), kind: k, horizon: 'This year', created: Date.now(), updated: Date.now(), title, body: '' };
     const entries = [e, ...this.state.entries];
     this.setState({ entries, activeId: e.id, query: '', settingsOpen: false, showArchived: false }); this.persist(entries);
     setTimeout(() => this.focusEditor(false), 40);
@@ -289,8 +299,114 @@ export default class App extends React.Component {
     const { entries, activeId } = this.state;
     const i = entries.findIndex(e => e.id === activeId);
     const rest = entries.filter(e => e.id !== activeId);
+    // Remember the deletion so sync removes it everywhere and it doesn't come back.
+    this.meta.tombstones = { ...this.meta.tombstones, [activeId]: Date.now() };
+    store.save('meta', this.meta);
     if (!rest.length) { this.setState({ entries: [] }, () => this.newEntry()); return; }
     this.setState({ entries: rest, activeId: rest[Math.min(i, rest.length - 1)].id }); this.persist(rest);
+  }
+
+  // ---------- sync ----------
+
+  /** Applies changes from another device. A local version that lost to a newer one is kept in version history. */
+  applyRemote(p) {
+    const byId = new Map(this.state.entries.map(e => [e.id, e]));
+    for (const old of p.overwritten) this.snap(old, true);
+    const tombstones = { ...this.meta.tombstones };
+    for (const r of p.upserts) {
+      const next = { ...r }, cur = byId.get(r.id);
+      if (next.coverNotSynced) { delete next.coverNotSynced; if (cur && cur.cover) next.cover = cur.cover; }
+      byId.set(r.id, next);
+      delete tombstones[r.id];
+    }
+    for (const d of p.deletes) { byId.delete(d.id); tombstones[d.id] = d.updated; }
+    this.meta.tombstones = tombstones;
+    store.save('meta', this.meta);
+    const entries = [...byId.values()].sort((a, b) => b.created - a.created);
+    if (!entries.length) { this.setState({ entries: [] }, () => this.newEntry()); return; }
+    let activeId = this.state.activeId;
+    if (!byId.has(activeId)) activeId = entries[0].id;
+    if (p.upserts.some(u => u.id === activeId)) this.loadedId = null; // show the new text
+    this.setState({ entries, activeId });
+    this.persist(entries);
+  }
+
+  async submitPassphrase(isNew) {
+    const { pass1, pass2 } = this.state;
+    if (isNew && pass1.length < 8) return this.setState({ passError: 'Use at least 8 characters.' });
+    if (isNew && pass1 !== pass2) return this.setState({ passError: 'The two passphrases don’t match.' });
+    if (!pass1) return;
+    this.setState({ passBusy: true, passError: null });
+    try {
+      await (isNew ? this.sync.createPassphrase(pass1) : this.sync.unlock(pass1));
+      this.setState({ pass1: '', pass2: '' });
+    } catch (e) {
+      this.setState({ passError: e.message || String(e) });
+    } finally {
+      this.setState({ passBusy: false });
+    }
+  }
+
+  renderSync() {
+    const { sync, pass1, pass2, passError, passBusy } = this.state;
+    const sub = { fontSize: 12, lineHeight: 1.5, color: 'var(--ink3)' };
+    const btn = { alignSelf: 'flex-start', height: 34, padding: '0 14px', border: 'none', borderRadius: 8, background: 'var(--ink)', color: 'var(--paper)', fontSize: 13, cursor: 'pointer' };
+    const link = { border: 'none', background: 'transparent', padding: 0, cursor: 'pointer', fontSize: 12.5, color: 'var(--ink3)' };
+    const input = { width: '100%', height: 36, padding: '0 12px', border: 'none', outline: 'none', borderRadius: 8, background: 'var(--hover)', fontSize: 13.5 };
+    const signOut = <button type="button" className="h-ink" onClick={() => this.sync.signOut()} style={link}>Sign out</button>;
+    let body;
+    switch (sync.state) {
+      case 'unavailable':
+        body = <div style={sub}>Sync isn’t set up in this copy of Margin yet (see “Sync” in the README).</div>;
+        break;
+      case 'signedOut':
+      case 'signingIn':
+        body = <>
+          <div style={sub}>Keep your entries in step on your Mac and iPhone. They’re encrypted with a passphrase before they leave this device.</div>
+          <button onClick={() => this.sync.signIn()} disabled={sync.state === 'signingIn'} style={btn}>{sync.state === 'signingIn' ? 'Continue in your browser…' : 'Sign in with Google'}</button>
+          {sync.error && <div style={{ ...sub, color: 'var(--accent)' }}>{sync.error}</div>}
+        </>;
+        break;
+      case 'needsPassphrase':
+      case 'locked': {
+        const isNew = sync.state === 'needsPassphrase';
+        body = <form onSubmit={e => { e.preventDefault(); this.submitPassphrase(isNew); }} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ fontSize: 13.5, fontWeight: 500 }}>Signed in as {sync.email}</div>
+          <div style={sub}>{isNew
+            ? 'Choose a sync passphrase. You’ll enter it once on each device. If you forget it, the synced copy can’t be read — your entries on this device stay safe.'
+            : 'Enter the sync passphrase you chose on your other device.'}</div>
+          <input type="password" value={pass1} autoFocus placeholder="Passphrase" onChange={e => this.setState({ pass1: e.target.value, passError: null })} style={input} />
+          {isNew && <input type="password" value={pass2} placeholder="Repeat passphrase" onChange={e => this.setState({ pass2: e.target.value, passError: null })} style={input} />}
+          {passError && <div style={{ ...sub, color: 'var(--accent)' }}>{passError}</div>}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+            <button type="submit" disabled={passBusy} style={btn}>{passBusy ? 'One moment…' : isNew ? 'Turn on sync' : 'Unlock'}</button>
+            {signOut}
+          </div>
+        </form>;
+        break;
+      }
+      case 'syncing':
+        body = <div style={sub}>Syncing with {sync.email}…</div>;
+        break;
+      case 'ready':
+        body = <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+          <span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+            <span style={{ fontSize: 13.5, fontWeight: 500 }}>Syncing as {sync.email}</span>
+            <span style={sub}>{sync.error ? sync.error : sync.lastSync ? 'Up to date · ' + new Date(sync.lastSync).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : ''}</span>
+          </span>
+          {signOut}
+        </div>;
+        break;
+      default:
+        body = <>
+          <div style={{ ...sub, color: 'var(--accent)' }}>{sync.error || 'Sync stopped.'}</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+            <button onClick={() => this.sync.onUser(this.sync.user)} style={btn}>Try again</button>
+            {signOut}
+          </div>
+        </>;
+    }
+    return <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}><div style={S.label}>Sync</div>{body}</div>;
   }
 
   // ---------- history, streak, on this day ----------
@@ -452,7 +568,7 @@ export default class App extends React.Component {
   }
   insertEntryLink(id, q) {
     let target = this.state.entries.find(e => e.id === id), ne = null;
-    if (id === 'new') { const a = this.active(); ne = { id: 'e' + Date.now(), kind: a ? a.kind : 'idea', horizon: 'This year', created: Date.now(), title: q, body: '' }; target = ne; }
+    if (id === 'new') { const a = this.active(); ne = { id: 'e' + Date.now(), kind: a ? a.kind : 'idea', horizon: 'This year', created: Date.now(), updated: Date.now(), title: q, body: '' }; target = ne; }
     if (!target) return;
     const title = esc((target.title || 'Untitled').replace(/[[\]]/g, ''));
     this.exec('insertHTML', '<a href="#entry:' + target.id + '">' + title + '</a> ');
@@ -1257,6 +1373,8 @@ export default class App extends React.Component {
               </button>
             ))}
           </div>
+
+          {this.renderSync()}
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingTop: 22, borderTop: '1px solid var(--line)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>

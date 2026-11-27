@@ -1,0 +1,12 @@
+{
+  "firebase": {
+    "apiKey": "from Firebase console → Project settings → Your apps → Web app",
+    "authDomain": "your-project.firebaseapp.com",
+    "projectId": "your-project",
+    "appId": "1:000000000000:web:0000000000000000000000"
+  },
+  "googleDesktopClient": {
+    "clientId": "000000000000-xxxxxxxx.apps.googleusercontent.com",
+    "clientSecret": "from Google Cloud console → APIs & Services → Credentials → the Desktop OAuth client"
+  }
+}

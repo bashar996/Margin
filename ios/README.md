@@ -30,3 +30,8 @@ Press **⌘U** in Xcode. The tests cover the Markdown helpers, the editing rules
 - `Margin/Resources/Fonts/`: Instrument Serif, Instrument Sans and Newsreader (SIL Open Font License, see `Fonts-OFL.txt`).
 
 The project uses Xcode 16's folder-synced groups: any file added under `Margin/` or `MarginTests/` is picked up automatically.
+
+## Known gaps
+
+- **The iPhone UI doesn't match the Claude Design reference closely yet.** It works and is acceptable for now; a design-fidelity pass against `project/Margin v2.dc.html` is still to do.
+- Not on iPhone yet: `[[` links and "Mentioned in", version history, the streak calendar, icons and covers, ambient sounds.

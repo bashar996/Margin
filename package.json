@@ -10,12 +10,14 @@
     "web": "vite",
     "build": "vite build",
     "start": "vite build && electron .",
-    "dist": "vite build && electron-builder"
+    "dist": "vite build && electron-builder",
+    "test": "vitest run"
   },
   "dependencies": {
     "@fontsource-variable/instrument-sans": "5.3.0",
     "@fontsource-variable/newsreader": "5.3.0",
     "@fontsource/instrument-serif": "5.3.0",
+    "firebase": "^13.4.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
@@ -25,19 +27,67 @@
     "electron": "44.9.0",
     "electron-builder": "26.15.3",
     "vite": "8.3.4",
+    "vitest": "^5.1.2",
     "wait-on": "9.5.1"
   },
   "build": {
     "appId": "app.margin.journal",
     "productName": "Margin",
-    "files": ["dist/**", "electron/**", "package.json"],
+    "files": [
+      "dist/**",
+      "electron/**",
+      "package.json"
+    ],
     "publish": null,
-    "directories": { "output": "release", "buildResources": "build" },
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
     "artifactName": "${productName}-${version}-${os}-${arch}.${ext}",
-    "mac": { "category": "public.app-category.productivity", "icon": "build/icon.png", "target": [{ "target": "zip", "arch": ["arm64", "x64"] }] },
-    "win": { "icon": "build/icon.png", "signExecutable": false, "target": [{ "target": "nsis", "arch": ["x64"] }] },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
-    "linux": { "icon": "build/icon.png", "category": "Office", "maintainer": "Margin", "target": [{ "target": "AppImage", "arch": ["x64"] }] }
+    "mac": {
+      "category": "public.app-category.productivity",
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ]
+    },
+    "win": {
+      "icon": "build/icon.png",
+      "signExecutable": false,
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "category": "Office",
+      "maintainer": "Margin",
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    }
   },
-  "author": { "name": "Margin" }
+  "author": {
+    "name": "Margin"
+  }
 }

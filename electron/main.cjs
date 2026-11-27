@@ -1,6 +1,8 @@
-const { app, BrowserWindow, Menu, ipcMain, shell, nativeTheme, dialog } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, shell, nativeTheme, dialog, safeStorage } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
+const http = require('node:http');
+const crypto = require('node:crypto');
 
 const isMac = process.platform === 'darwin';
 const DEV_URL = process.argv.includes('--dev') ? 'http://localhost:5183' : null;
@@ -72,6 +74,65 @@ ipcMain.handle('export:pdf', async (e, name, html) => {
     fs.rmSync(tmp, { force: true });
   }
 });
+
+// ---------- sync: Google sign-in and the encryption key ----------
+
+const b64url = buf => buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+// Google doesn't allow sign-in inside embedded windows, so this uses the system browser with a
+// loopback redirect and PKCE (Google's recommended flow for desktop apps) and returns Google's tokens.
+ipcMain.handle('auth:google', async (_e, { clientId, clientSecret }) => {
+  const verifier = b64url(crypto.randomBytes(32));
+  const challenge = b64url(crypto.createHash('sha256').update(verifier).digest());
+  const state = b64url(crypto.randomBytes(16));
+  const server = http.createServer();
+  await new Promise((res, rej) => server.listen(0, '127.0.0.1', res).on('error', rej));
+  const redirect = `http://127.0.0.1:${server.address().port}`;
+  const auth = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+  for (const [k, v] of Object.entries({
+    client_id: clientId, redirect_uri: redirect, response_type: 'code', scope: 'openid email profile',
+    code_challenge: challenge, code_challenge_method: 'S256', state, prompt: 'select_account',
+  })) auth.searchParams.set(k, v);
+
+  try {
+    const code = await new Promise((res, rej) => {
+      const timer = setTimeout(() => rej(new Error('Sign-in timed out.')), 5 * 60 * 1000);
+      server.on('request', (req, resp) => {
+        const u = new URL(req.url, redirect);
+        if (u.pathname !== '/') { resp.writeHead(404).end(); return; }
+        const ok = u.searchParams.get('state') === state && u.searchParams.get('code');
+        resp.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        resp.end(`<!doctype html><meta charset="utf-8"><title>Margin</title><body style="font:16px -apple-system,system-ui,sans-serif;background:#F6F3EC;color:#2A2724;display:grid;place-items:center;height:90vh"><p>${ok ? 'Signed in. You can close this tab and return to Margin.' : 'Sign-in was cancelled.'}</p>`);
+        clearTimeout(timer);
+        if (ok) res(u.searchParams.get('code')); else rej(new Error(u.searchParams.get('error') === 'access_denied' ? 'Sign-in was cancelled.' : 'Sign-in failed.'));
+      });
+      shell.openExternal(auth.toString());
+    });
+    const r = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ code, client_id: clientId, client_secret: clientSecret, redirect_uri: redirect, grant_type: 'authorization_code', code_verifier: verifier }),
+    });
+    const t = await r.json();
+    if (!r.ok || !t.id_token) throw new Error(t.error_description || t.error || 'Google sign-in failed.');
+    return { idToken: t.id_token, accessToken: t.access_token };
+  } finally {
+    server.close();
+    const win = BrowserWindow.getAllWindows()[0];
+    if (win) { if (win.isMinimized()) win.restore(); win.focus(); app.focus({ steal: true }); }
+  }
+});
+
+// The derived encryption key, kept per account and encrypted with the OS keychain.
+const keyFile = uid => file('sync-key-' + uid.replace(/[^A-Za-z0-9_-]/g, '') + '.bin');
+ipcMain.handle('sync:getKey', (_e, uid) => {
+  try { return safeStorage.decryptString(fs.readFileSync(keyFile(uid))); } catch { return null; }
+});
+ipcMain.handle('sync:setKey', (_e, uid, key) => {
+  fs.mkdirSync(dataDir(), { recursive: true });
+  fs.writeFileSync(keyFile(uid), safeStorage.encryptString(key));
+});
+ipcMain.handle('sync:clearKey', (_e, uid) => { fs.rmSync(keyFile(uid), { force: true }); });
 
 // ---------- window ----------
 

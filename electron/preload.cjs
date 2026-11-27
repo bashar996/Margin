@@ -8,6 +8,10 @@ contextBridge.exposeInMainWorld('margin', {
   saveSync: (name, value) => ipcRenderer.sendSync('store:saveSync', name, value),
   exportMarkdown: (name, text) => ipcRenderer.invoke('export:markdown', name, text),
   exportPdf: (name, html) => ipcRenderer.invoke('export:pdf', name, html),
+  googleSignIn: client => ipcRenderer.invoke('auth:google', client),
+  getSyncKey: uid => ipcRenderer.invoke('sync:getKey', uid),
+  setSyncKey: (uid, key) => ipcRenderer.invoke('sync:setKey', uid, key),
+  clearSyncKey: uid => ipcRenderer.invoke('sync:clearKey', uid),
   onMenu: fn => {
     const handler = (_e, cmd) => fn(cmd);
     ipcRenderer.on('menu', handler);
