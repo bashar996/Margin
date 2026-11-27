@@ -1,0 +1,40 @@
+@import '@fontsource/instrument-serif/400.css';
+@import '@fontsource/instrument-serif/400-italic.css';
+@import '@fontsource-variable/instrument-sans/wght.css';
+@import '@fontsource-variable/newsreader/opsz.css';
+@import '@fontsource-variable/newsreader/opsz-italic.css';
+
+:root {
+  --f-display: 'Instrument Serif', Georgia, serif;
+  --f-text: 'Newsreader Variable', Georgia, serif;
+  --f-ui: 'Instrument Sans Variable', system-ui, sans-serif;
+}
+
+* { box-sizing: border-box }
+html, body, #root { margin: 0; padding: 0; height: 100% }
+body { -webkit-font-smoothing: antialiased; overflow: hidden; background: var(--paper, #F6F3EC) }
+input, textarea, button { font: inherit; color: inherit }
+::placeholder { color: var(--ink3, #A39C91); opacity: 1 }
+::selection { background: var(--sel, rgba(196,120,86,0.22)) }
+a { color: var(--ink, #2A2724) }
+a:hover { color: var(--accent, #B86A4B) }
+::-webkit-scrollbar { width: 8px }
+::-webkit-scrollbar-thumb { background: var(--line, rgba(42,39,36,0.1)); border-radius: 8px }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+
+/* Window dragging: the two top bars move the window; their controls don't. */
+.drag { -webkit-app-region: drag; user-select: none }
+.drag button, .drag input { -webkit-app-region: no-drag }
+
+/* Hover states (inline styles carry the resting state, so these win with !important). */
+.h-icon:hover { background: var(--hover) !important; color: var(--ink) !important }
+.h-ink:hover { color: var(--ink) !important }
+.h-accent:hover { color: var(--accent) !important }
+.h-card:hover { border-color: var(--ink3) !important }
+.h-item:hover { background: var(--active) !important }
+.h-tb:hover { background: var(--hover) !important }
+.h-bg:hover { background: var(--hover) !important }
+.h-soft:hover { background: var(--hover) !important; color: var(--ink2) !important }
+.h-paper2:hover { background: var(--paper2) !important }
+.h-upload:hover { border-color: var(--ink2) !important; color: var(--ink) !important }
+textarea { font: inherit; color: inherit }

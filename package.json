@@ -1,0 +1,43 @@
+{
+  "name": "margin",
+  "productName": "Margin",
+  "version": "0.2.0",
+  "private": true,
+  "description": "A quiet place to write down reflections, ideas and aspirations.",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "concurrently -k -n vite,electron \"vite\" \"wait-on tcp:5183 && electron . --dev\"",
+    "web": "vite",
+    "build": "vite build",
+    "start": "vite build && electron .",
+    "dist": "vite build && electron-builder"
+  },
+  "dependencies": {
+    "@fontsource-variable/instrument-sans": "5.3.0",
+    "@fontsource-variable/newsreader": "5.3.0",
+    "@fontsource/instrument-serif": "5.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "6.1.2",
+    "concurrently": "10.0.6",
+    "electron": "44.9.0",
+    "electron-builder": "26.15.3",
+    "vite": "8.3.4",
+    "wait-on": "9.5.1"
+  },
+  "build": {
+    "appId": "app.margin.journal",
+    "productName": "Margin",
+    "files": ["dist/**", "electron/**", "package.json"],
+    "publish": null,
+    "directories": { "output": "release", "buildResources": "build" },
+    "artifactName": "${productName}-${version}-${os}-${arch}.${ext}",
+    "mac": { "category": "public.app-category.productivity", "icon": "build/icon.png", "target": [{ "target": "zip", "arch": ["arm64", "x64"] }] },
+    "win": { "icon": "build/icon.png", "signExecutable": false, "target": [{ "target": "nsis", "arch": ["x64"] }] },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
+    "linux": { "icon": "build/icon.png", "category": "Office", "maintainer": "Margin", "target": [{ "target": "AppImage", "arch": ["x64"] }] }
+  },
+  "author": { "name": "Margin" }
+}

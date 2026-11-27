@@ -1,3 +1,22 @@
+# Margin
+
+A quiet desktop app for writing down reflections, ideas and aspirations, built with Electron and React from the Claude Design prototypes in `project/`.
+
+```sh
+npm install
+npm run dev     # Vite + Electron with hot reload
+npm start       # build, then run the built app
+npm run dist    # package the app into release/
+npm run web     # renderer only, in a browser (saves to localStorage)
+```
+
+- `electron/main.cjs`: window, app menu (⌘N new entry, ⌘P quick switcher, ⌘, settings, ⌘. focus mode), storage and export (Markdown, and real PDFs via `printToPDF`). Data lives in the user data folder (macOS: `~/Library/Application Support/Margin`) as `entries.json`, `settings.json`, `history.json` (version history), `days.json` (days written) and `meta.json`.
+- `electron/preload.cjs`: the small `window.margin` bridge the renderer uses.
+- `src/App.jsx`: the whole interface. `src/markdown.js` converts between stored Markdown and the formatted editor. `src/sound.js` generates the ambient sounds.
+- Fonts (Instrument Serif, Instrument Sans, Newsreader) are bundled, so the app works offline.
+
+---
+
 # CODING AGENTS: READ THIS FIRST
 
 This is a **handoff bundle** from Claude Design (claude.ai/design).
