@@ -10,6 +10,15 @@ enum Fonts {
 
     enum Weight: String { case regular = "Regular", medium = "Medium", semibold = "SemiBold" }
 
+    /// The Text size setting as a multiplier on every font size in the interface and the editor.
+    /// `RootView` sets it before anything is laid out; exports ignore it.
+    static var scale: CGFloat = 1
+
+    /// The three text sizes offered in Settings.
+    static let sizes: [(id: String, scale: CGFloat)] = [("Small", 0.9), ("Default", 1), ("Large", 1.15)]
+
+    static func scale(for id: String) -> CGFloat { sizes.first { $0.id == id }?.scale ?? 1 }
+
     /// Registers the bundled .ttf files for this process. Call once at launch.
     static func register() {
         var urls = Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? []
@@ -65,6 +74,11 @@ enum Fonts {
 
 extension Font {
     static func margin(_ family: String, _ size: CGFloat, weight: Fonts.Weight = .regular, italic: Bool = false) -> Font {
+        Font(Fonts.font(family, size * Fonts.scale, weight: weight, italic: italic) as CTFont)
+    }
+
+    /// The same, at exactly `size`: for text that is already scaled, or must not follow the Text size setting.
+    static func exact(_ family: String, _ size: CGFloat, weight: Fonts.Weight = .regular, italic: Bool = false) -> Font {
         Font(Fonts.font(family, size, weight: weight, italic: italic) as CTFont)
     }
 }

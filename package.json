@@ -11,7 +11,8 @@
     "build": "vite build",
     "start": "vite build && electron .",
     "dist": "vite build && electron-builder",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:sync": "npx --yes firebase-tools@15 emulators:exec --project demo-margin \"vitest run tests/passphrase.test.js\""
   },
   "dependencies": {
     "@fontsource-variable/instrument-sans": "5.3.0",
@@ -26,6 +27,7 @@
     "concurrently": "10.0.6",
     "electron": "44.9.0",
     "electron-builder": "26.15.3",
+    "jsdom": "^24.1.3",
     "vite": "8.3.4",
     "vitest": "^5.1.2",
     "wait-on": "9.5.1"

@@ -1,9 +1,9 @@
 import SwiftUI
 
+/// The contents of the Settings sheet. `SheetView` supplies the title and the scrolling.
 struct SettingsView: View {
     @Environment(Store.self) private var store
     @Environment(\.palette) private var palette
-    @Environment(\.dismiss) private var dismiss
 
     private let shortcuts = [
         ("#", "Heading"), ("##", "Subheading"), (">", "Quote"), ("-", "List"),
@@ -12,70 +12,75 @@ struct SettingsView: View {
 
     var body: some View {
         @Bindable var store = store
-        let ink = Color(uiColor: palette.ink), ink3 = Color(uiColor: palette.ink3)
 
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 30) {
-                    section("Theme") {
-                        HStack(alignment: .top, spacing: 12) {
-                            themeCard("Paper", sub: "Warm daylight", left: .paperTheme, right: .paperTheme)
-                            themeCard("Night", sub: "Late hours", left: .nightTheme, right: .nightTheme)
-                            themeCard("System", sub: "Follow iPhone", left: .paperTheme, right: .nightTheme)
-                        }
-                    }
-
-                    section("Writing font") {
-                        HStack(spacing: 2) {
-                            fontOption("Serif", family: Fonts.text, label: "Newsreader")
-                            fontOption("Sans", family: Fonts.ui, label: "Instrument Sans")
-                        }
-                        .padding(3)
-                        .background(RoundedRectangle(cornerRadius: 10).fill(Color(uiColor: palette.hover)))
-                    }
-
-                    VStack(spacing: 18) {
-                        toggle("Daily prompt", sub: "A new question each morning, above your entries", isOn: $store.settings.prompt)
-                        toggle("On this day", sub: "Resurface what you wrote a month or a year ago", isOn: $store.settings.otd)
-                    }
-
-                    SyncSettingsView()
-
-                    VStack(alignment: .leading, spacing: 14) {
-                        Text("WRITING SHORTCUTS").font(.margin(Fonts.ui, 11)).tracking(0.9).foregroundStyle(ink3)
-                        Text("Type at the start of a line, then a space.")
-                            .font(.margin(Fonts.ui, 13)).foregroundStyle(ink3)
-                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 10) {
-                            ForEach(shortcuts.indices, id: \.self) { i in
-                                let s = shortcuts[i]
-                                HStack(spacing: 12) {
-                                    Text(s.0).font(.system(size: 13, design: .monospaced)).foregroundStyle(Color(uiColor: palette.ink2))
-                                        .frame(width: 36, alignment: .leading)
-                                    Text(s.1).font(.margin(Fonts.ui, 14)).foregroundStyle(ink)
-                                }
-                            }
-                        }
-                        Text("Bold, italic, highlights and links are in the bar above the keyboard.")
-                            .font(.margin(Fonts.ui, 13)).foregroundStyle(ink3)
-                    }
-                    .padding(.top, 22)
-                    .overlay(alignment: .top) { Rectangle().fill(Color(uiColor: palette.line)).frame(height: 1) }
+        VStack(alignment: .leading, spacing: 26) {
+            section("Appearance") {
+                HStack(alignment: .top, spacing: 8) {
+                    themeCard("Paper", sub: "Warm daylight", left: .paperTheme, right: .paperTheme)
+                    themeCard("Night", sub: "Late hours", left: .nightTheme, right: .nightTheme)
+                    themeCard("System", sub: "Follows device", left: .paperTheme, right: .nightTheme)
                 }
-                .padding(22)
             }
-            .background(Color(uiColor: palette.paper).ignoresSafeArea())
-            .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+
+            section("Writing font") {
+                Segments(ids: ["Serif", "Sans"], selection: store.settings.font, name: "Writing font", onSelect: { id in
+                    store.settings.font = id
+                }) { id in
+                    Text(id == "Sans" ? "Instrument Sans" : "Newsreader")
+                        .font(.margin(id == "Sans" ? Fonts.ui : Fonts.text, 16))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+            }
+
+            section("Text size") {
+                Segments(ids: Fonts.sizes.map { $0.id }, selection: store.settings.textSize, name: "Text size", onSelect: { id in
+                    store.settings.textSize = id
+                }) { id in
+                    HStack(alignment: .firstTextBaseline, spacing: 7) {
+                        // Each "Aa" is drawn at its own size, whatever the current setting.
+                        Text("Aa").font(.exact(Fonts.display, 19 * Fonts.scale(for: id)))
+                        Text(id).font(.margin(Fonts.ui, 13.5)).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(id)
+                }
+            }
+
+            VStack(spacing: 0) {
+                toggle("Daily prompt", sub: "A new question each morning, above your entries", isOn: $store.settings.prompt)
+                toggle("On this day", sub: "Resurface what you wrote a month or a year ago", isOn: $store.settings.otd)
+            }
+            .overlay(alignment: .top) { Rectangle().fill(palette.line.color).frame(height: 1) }
+
+            SyncSettingsView()
+
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Writing shortcuts").marginLabel(palette)
+                Text("Type at the start of a line, then a space.")
+                    .font(.margin(Fonts.ui, 13.5)).foregroundStyle(palette.ink2.color)
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 10) {
+                    ForEach(shortcuts.indices, id: \.self) { i in
+                        let s = shortcuts[i]
+                        HStack(spacing: 12) {
+                            Text(s.0).font(.system(size: 13, design: .monospaced)).foregroundStyle(palette.ink2.color)
+                                .frame(width: 36, alignment: .leading)
+                            Text(s.1).font(.margin(Fonts.ui, 14)).foregroundStyle(palette.ink.color)
+                        }
+                    }
+                }
+                Text("Bold, italic, highlights, links and more are under Aa in the rail.")
+                    .font(.margin(Fonts.ui, 13.5)).foregroundStyle(palette.ink2.color)
             }
         }
-        .tint(Color(uiColor: palette.accent))
+        .padding(EdgeInsets(top: 10, leading: 22, bottom: 44, trailing: 22))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .tint(palette.accent.color)
     }
 
     private func section<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(title.uppercased()).font(.margin(Fonts.ui, 11)).tracking(0.9).foregroundStyle(Color(uiColor: palette.ink3))
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).marginLabel(palette)
             content()
         }
     }
@@ -88,55 +93,51 @@ struct SettingsView: View {
                     miniPage(left)
                     if left.isDark != right.isDark { miniPage(right) }
                 }
-                .frame(height: 78)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color(uiColor: on ? palette.accent : palette.line), lineWidth: on ? 2 : 1))
+                .frame(height: 64)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.gray.opacity(0.25), lineWidth: 1))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(id).font(.margin(Fonts.ui, 14, weight: .medium)).foregroundStyle(Color(uiColor: palette.ink))
-                    Text(sub).font(.margin(Fonts.ui, 12)).foregroundStyle(Color(uiColor: palette.ink3))
+                    Text(id).font(.margin(Fonts.ui, 15)).foregroundStyle(palette.ink.color)
+                    Text(sub).font(.margin(Fonts.ui, 12.5)).foregroundStyle(palette.ink2.color)
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(.leading, 2)
+                .padding(.horizontal, 2)
             }
+            .padding(6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder((on ? palette.ink : palette.line).color, lineWidth: on ? 2 : 1)
+            )
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .frame(maxWidth: .infinity)
+        .accessibilityLabel("\(id), \(sub)")
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private func miniPage(_ p: Palette) -> some View {
+        // The bars shrink with the card, so three cards fit a 320 pt column.
         VStack(alignment: .leading, spacing: 6) {
-            Text("Aa").font(.margin(Fonts.display, 17)).foregroundStyle(Color(uiColor: p.ink))
-            ForEach([0.9, 0.75, 0.82], id: \.self) { w in
-                GeometryReader { g in Capsule().fill(Color(uiColor: p.ink3).opacity(0.35)).frame(width: g.size.width * w, height: 3) }
-                    .frame(height: 3)
-            }
+            Capsule().fill(p.ink.color).frame(maxWidth: 30).frame(height: 5)
+            Capsule().fill(p.ink3.color.opacity(0.45)).frame(maxWidth: 44).frame(height: 3)
+            Capsule().fill(p.ink3.color.opacity(0.45)).frame(maxWidth: 36).frame(height: 3)
         }
-        .padding(12)
+        .padding(8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color(uiColor: p.paper))
-    }
-
-    private func fontOption(_ id: String, family: String, label: String) -> some View {
-        let on = store.settings.font == id
-        return Button { store.settings.font = id } label: {
-            HStack(spacing: 10) {
-                Text("Aa").font(.margin(family, 20))
-                Text(label).font(.margin(Fonts.ui, 13.5))
-            }
-            .foregroundStyle(Color(uiColor: on ? palette.ink : palette.ink2))
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .background(RoundedRectangle(cornerRadius: 7).fill(on ? Color(uiColor: palette.raised) : Color.clear)
-                .shadow(color: .black.opacity(on ? 0.08 : 0), radius: 1, y: 1))
-        }
-        .buttonStyle(.plain)
+        .background(p.paper.color)
+        .clipped()
     }
 
     private func toggle(_ label: String, sub: String, isOn: Binding<Bool>) -> some View {
         Toggle(isOn: isOn) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(label).font(.margin(Fonts.ui, 15, weight: .medium)).foregroundStyle(Color(uiColor: palette.ink))
-                Text(sub).font(.margin(Fonts.ui, 12.5)).foregroundStyle(Color(uiColor: palette.ink3))
+                Text(label).font(.margin(Fonts.ui, 15.5)).foregroundStyle(palette.ink.color)
+                Text(sub).font(.margin(Fonts.ui, 13.5)).foregroundStyle(palette.ink2.color).lineSpacing(2)
             }
         }
-        .tint(Color(uiColor: palette.accent))
+        .tint(palette.ink.color)
+        .padding(.vertical, 12)
+        .overlay(alignment: .bottom) { Rectangle().fill(palette.line.color).frame(height: 1) }
     }
 }

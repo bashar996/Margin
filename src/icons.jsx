@@ -51,3 +51,15 @@ export const Sound = () => (
 export const Handle = () => (
   <svg width="8" height="14" viewBox="0 0 8 14" fill="currentColor"><circle cx="2" cy="2" r="1.3" /><circle cx="6" cy="2" r="1.3" /><circle cx="2" cy="7" r="1.3" /><circle cx="6" cy="7" r="1.3" /><circle cx="2" cy="12" r="1.3" /><circle cx="6" cy="12" r="1.3" /></svg>
 );
+
+// The icons of the Sync section, drawn on a 24 grid.
+const g24 = (size, width, d) => (
+  <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" style={{ display: 'block', flex: 'none' }}>{d}</svg>
+);
+export const Key = ({ size = 16, width = 1.9 }) => g24(size, width, <><circle cx="8" cy="15.5" r="4.3" /><path d="M11.2 12.3L19.5 4M16 7.5l3 3M13.5 10l2.2 2.2" /></>);
+export const Check = ({ size = 23, width = 2.2 }) => g24(size, width, <path d="M5 12.5l4.5 4.5L19 7" />);
+export const Clock = () => g24(23, 2.2, <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>);
+export const NoWifi = () => g24(23, 2.2, <><path d="M4 9.5a12 12 0 0 1 5-2.7M20 9.5a12 12 0 0 0-7.5-3.3M7.5 13.2a7 7 0 0 1 3-1.6M16.5 13.2a7 7 0 0 0-1.8-1.2M4 4l16 16" /><circle cx="12" cy="17.5" r="1.1" fill="currentColor" /></>);
+export const Alert = () => g24(23, 2.2, <><path d="M12 6v7.5" /><circle cx="12" cy="17.5" r="1.1" fill="currentColor" /></>);
+export const Pencil = () => g24(18, 1.9, <path d="M4 20l1-4L16.5 4.5l3 3L8 19z" />);
+export const Eye = ({ off }) => g24(17, 1.8, <><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="3" />{off && <path d="M4 4l16 16" />}</>);

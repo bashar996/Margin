@@ -56,9 +56,14 @@ final class Store {
         history = read([String: [Snapshot]].self, "history") ?? [:]
         var list = read([Entry].self, "entries") ?? []
         var seeded = false
-        if list.isEmpty { list = Content.seed(now: now); seeded = true }
+        // Samples deleted here stay deleted, and a journal emptied on purpose stays empty.
+        let gone = tombstones
+        if list.isEmpty, meta.seedV2 != true || gone.isEmpty {
+            list = Content.seed(now: now).filter { gone[$0.id] == nil }; seeded = true
+        }
+        list = Content.settleSamples(list)
         if meta.seedV2 != true {
-            for x in Content.extraSeed(now: now) where !list.contains(where: { $0.id == x.id }) { list.append(x) }
+            for x in Content.extraSeed(now: now) where gone[x.id] == nil && !list.contains(where: { $0.id == x.id }) { list.append(x) }
             meta.seedV2 = true; seeded = true
         }
         entries = list.sorted { $0.created > $1.created }
@@ -98,7 +103,12 @@ final class Store {
         let before = e
         change(&e)
         guard e != before else { return }
-        if e.title != before.title || e.body != before.body { logDay() }
+        if e.title != before.title || e.body != before.body {
+            logDay()
+            // Like the desktop app: while writing, keep a version every few minutes.
+            let last = history[id]?.last?.t ?? 0
+            if nowMillis() - last >= Store.keepEvery { keepVersion(before) }
+        }
         e.updated = nowMillis()
         entries[i] = e
         scheduleSave()
@@ -131,6 +141,19 @@ final class Store {
     /// Saved versions of an entry, oldest first.
     func versions(_ id: String) -> [Snapshot] { history[id] ?? [] }
 
+    /// How often a version is kept while writing, in milliseconds.
+    static let keepEvery: Double = 3 * 60 * 1000
+
+    /// Puts an entry back to a saved version. What it held before is kept as a version first.
+    func restore(_ id: String, to v: Snapshot) {
+        guard let e = entry(id) else { return }
+        keepVersion(e)
+        update(id) { $0.title = v.title; $0.body = v.body }
+    }
+
+    /// The day keys (`Content.dayKey`) on which something was written.
+    var writtenDays: Set<String> { days }
+
     /// Keeps a copy of an entry in its version history (at most 40 per entry).
     func keepVersion(_ e: Entry) {
         guard !e.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !e.title.isEmpty else { return }
@@ -155,6 +178,7 @@ final class Store {
             t[r.id] = nil
         }
         for d in p.deletes { byId[d.id] = nil; t[d.id] = d.updated }
+        for id in p.drops { byId[id] = nil }
         meta.tombstones = t
         write("meta", meta)
         entries = byId.values.sorted { $0.created > $1.created }

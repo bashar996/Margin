@@ -31,7 +31,14 @@ export const FONT_OPTIONS = [
   { id: 'Serif', family: 'var(--f-text)', label: 'Newsreader' },
   { id: 'Sans', family: 'var(--f-ui)', label: 'Instrument Sans' },
 ];
-export const DEFAULT_SETTINGS = { theme: 'Paper', font: 'Serif', prompt: true, wide: false, otd: true, typewriter: false, dim: true, volume: 40 };
+// Text size for the whole app. `scale` multiplies every font size (the `--fz` CSS variable).
+export const TEXT_SIZES = [
+  { id: 'Small', scale: 0.9 },
+  { id: 'Default', scale: 1 },
+  { id: 'Large', scale: 1.15 },
+];
+export const textScale = id => (TEXT_SIZES.find(t => t.id === id) || TEXT_SIZES[1]).scale;
+export const DEFAULT_SETTINGS = { theme: 'Paper', font: 'Serif', textSize: 'Default', prompt: true, wide: false, otd: true, typewriter: false, dim: true, volume: 40 };
 export const TOGGLES = [
   { k: 'prompt', label: 'Daily prompt', sub: 'A new question each morning, above your entries' },
   { k: 'otd', label: 'On this day', sub: 'Resurface what you wrote a month or a year ago' },
@@ -39,15 +46,19 @@ export const TOGGLES = [
   { k: 'dim', label: 'Fade other paragraphs', sub: 'In focus mode, soften all but the current paragraph' },
 ];
 
+// `turn` items also appear in the toolbar's Turn-into menu.
 export const SLASH = [
-  { id: 'p', label: 'Text', desc: 'Plain paragraph', glyph: '¶', hint: '', kw: 'text paragraph plain body' },
-  { id: 'h1', label: 'Heading', desc: 'Large section title', glyph: 'H1', hint: '#', kw: 'heading title h1 large' },
-  { id: 'h2', label: 'Subheading', desc: 'Medium section title', glyph: 'H2', hint: '##', kw: 'subheading heading h2 medium' },
-  { id: 'h3', label: 'Label', desc: 'Small caps section label', glyph: 'H3', hint: '###', kw: 'label heading h3 small caps' },
-  { id: 'ul', label: 'Bulleted list', desc: 'A simple list', glyph: '•', hint: '-', kw: 'bullet list unordered' },
-  { id: 'ol', label: 'Numbered list', desc: 'A list with order', glyph: '1.', hint: '1.', kw: 'numbered ordered list' },
-  { id: 'task', label: 'Checklist', desc: 'Track small steps', glyph: '○', hint: '[]', kw: 'todo task check checklist' },
-  { id: 'quote', label: 'Quote', desc: 'Set a line apart', glyph: '“', hint: '>', kw: 'quote blockquote citation' },
+  { id: 'p', label: 'Text', desc: 'Plain paragraph', glyph: '¶', hint: '', kw: 'text paragraph plain body', turn: 1 },
+  { id: 'h1', label: 'Heading', desc: 'Large section title', glyph: 'H1', hint: '#', kw: 'heading title h1 large', turn: 1 },
+  { id: 'h2', label: 'Subheading', desc: 'Medium section title', glyph: 'H2', hint: '##', kw: 'subheading heading h2 medium', turn: 1 },
+  { id: 'h3', label: 'Label', desc: 'Small caps section label', glyph: 'H3', hint: '###', kw: 'label heading h3 small caps', turn: 1 },
+  { id: 'ul', label: 'Bulleted list', desc: 'Tab nests, Shift Tab lifts', glyph: '•', hint: '-', kw: 'bullet list unordered nested', turn: 1 },
+  { id: 'ol', label: 'Numbered list', desc: 'A list with order', glyph: '1.', hint: '1.', kw: 'numbered ordered list', turn: 1 },
+  { id: 'task', label: 'Checklist', desc: 'Track small steps', glyph: '○', hint: '[]', kw: 'todo task check checklist', turn: 1 },
+  { id: 'quote', label: 'Quote', desc: 'Set a line apart', glyph: '“', hint: '>', kw: 'quote blockquote citation', turn: 1 },
+  { id: 'callout', label: 'Callout', desc: 'A note to yourself that stands out', glyph: '✦\uFE0E', hint: '', kw: 'callout note aside tip box remember', turn: 1 },
+  { id: 'code', label: 'Code block', desc: 'Monospaced, kept exactly as typed', glyph: '{}', hint: '```', kw: 'code block snippet pre monospace', turn: 1 },
+  { id: 'table', label: 'Table', desc: 'Rows and columns', glyph: '▦\uFE0E', hint: '', kw: 'table grid rows columns' },
   { id: 'hr', label: 'Divider', desc: 'A quiet break', glyph: '—', hint: '---', kw: 'divider rule line hr separator' },
   { id: 'date', label: 'Today’s date', desc: 'Insert the date', glyph: '◷', hint: '', kw: 'date today time day' },
 ];
@@ -61,6 +72,8 @@ export const TONES = [
 // Show symbol glyphs as text, never as colour emoji.
 export const TEXT_GLYPH = '︎';
 
+// Every sample has `updated: 0`: sync then never lets one replace or bring back an entry someone edited or deleted.
+const sample = e => ({ ...e, updated: 0 });
 export function seed() {
   const n = Date.now();
   return [
@@ -71,7 +84,14 @@ export function seed() {
     { id: 's5', kind: 'idea', horizon: 'This year', created: n - 9 * DAY, title: 'Letters to open in ten years', body: 'Write one letter each birthday, seal it, and date it a decade ahead. A conversation with myself across time.' },
     { id: 's6', kind: 'reflection', horizon: 'This year', created: n - 14 * DAY, title: 'On saying no more often', body: 'Every yes I give out of guilt is a no to something I actually care about. Practice: wait a day before agreeing to anything new.' },
     ...extraSeed(),
-  ];
+    ...blockSeed(),
+  ].map(sample);
+}
+// Shown in new libraries only: one entry that uses nested lists, a table, a callout and a code block.
+export function blockSeed() {
+  return [
+    { id: 's9', kind: 'aspiration', horizon: 'This season', created: Date.now() - 20 * 6e4, icon: '☼', title: 'Morning pages, for two weeks', body: "A fortnight of writing before the day starts. Not a streak to protect, just a way to see ***what actually helps***.\n\n> [!note]\n> If a morning felt forced, write that down too. ==The dull entries are data.==\n\n## What I am *testing*\n\n- Write before the phone comes off the charger\n    - Twenty minutes, by hand first\n    - Then type up only what still matters\n- Keep one question on the desk\n    1. What am I avoiding?\n    2. What would make today enough?\n\n## The week so far\n\n| Day | Minutes | How it felt |\n| --- | --- | --- |\n| Monday | 20 | Slow start, **clear** by the end |\n| Tuesday | 12 | Rushed |\n| Wednesday | 25 | *Easy*, for once |\n\n## Next steps\n\n- [x] Clear the desk the night before\n- [ ] Set up the reminder\n    - [x] Draft the wording\n    - [ ] Schedule it for 6:40\n\n```\nremind \"Pages before phone\" --at 06:40 --days weekdays\n```\n\nSee also [What the long walk taught me](#entry:s3). #mornings" },
+  ].map(sample);
 }
 // Added once for existing libraries too, so on-this-day, links and tags have something to show.
 export function extraSeed() {
@@ -81,7 +101,19 @@ export function extraSeed() {
   return [
     { id: 's7', kind: 'reflection', horizon: 'This year', created: yearAgo, icon: '☾', title: 'The first cold morning', body: 'Radiator ticking, coffee too hot to drink. I wrote down what I want from the year ahead and then, predictably, forgot most of it.\n\nThe one that stays: [A small studio by the sea](#entry:s1). If you are reading this a year on — did you start? #studio' },
     { id: 's8', kind: 'idea', horizon: 'This year', created: monthAgo, title: 'A map of every street I’ve walked', body: 'Colour in each street once I’ve walked it end to end. Slow cartography — the blank patches become invitations. #walking' },
-  ];
+  ].map(sample);
+}
+/**
+ * Samples added by earlier versions have no `updated`, so they counted as changed on the day they were
+ * added. The ones still exactly as they came get time 0; a sample someone changed is left as it is.
+ */
+export function settleSamples(entries) {
+  const known = new Map(seed().map(e => [e.id, e]));
+  const same = (a, b) => ['kind', 'horizon', 'icon', 'cover', 'title', 'body'].every(k => (a[k] ?? null) === (b[k] ?? null));
+  return entries.map(e => {
+    const s = known.get(e.id);
+    return s && e.updated == null && !e.pinned && !e.archived && same(e, s) ? { ...e, updated: 0 } : e;
+  });
 }
 export function seedHist(entries) {
   const h = {}, s3 = entries.find(e => e.id === 's3');
