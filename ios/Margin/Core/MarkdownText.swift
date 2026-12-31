@@ -9,6 +9,14 @@ enum MarkdownText {
         r.stringByReplacingMatches(in: s, range: NSRange(location: 0, length: (s as NSString).length), withTemplate: template)
     }
 
+    private static let fences = re(#"^```.*$"#, .anchorsMatchLines)
+    private static let tableRules = re(#"^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$"#, .anchorsMatchLines)
+    private static let tableEdges = re(#"^[ \t]*\|[ \t]*|[ \t]*\|[ \t]*$"#, .anchorsMatchLines)
+    private static let tableRows = re(#"^[ \t]*\|.*\|[ \t]*$"#, .anchorsMatchLines)
+    private static let pipes = re(#"[ \t]*(?<!\\)\|[ \t]*"#)
+    private static let calloutMarks = re(#"^>\s?\[![\w-]+\][ \t]*"#, .anchorsMatchLines)
+    private static let underlines = re(#"</?u>"#, .caseInsensitive)
+    private static let breaks = re(#"<br\s*/?>"#, .caseInsensitive)
     private static let blockMarks = re(#"^#{1,3}\s+|^>\s?|^\s*[-*]\s+(\[[ xX]\]\s+)?|^\s*\d+[.)]\s+"#, .anchorsMatchLines)
     private static let rules = re(#"^(-{3,}|\*{3,})$"#, .anchorsMatchLines)
     private static let links = re(#"\[([^\]]+)\]\([^)]*\)"#)
@@ -20,12 +28,30 @@ enum MarkdownText {
 
     /// The body with all Markdown syntax removed, for excerpts, search and word counts.
     static func plain(_ s: String) -> String {
-        var t = replace(s, blockMarks, "")
+        var t = replace(s, fences, "")
+        t = replace(t, tableRules, "")
+        t = tableText(t)
+        t = replace(t, calloutMarks, "")
+        t = replace(t, blockMarks, "")
         t = replace(t, rules, "")
         t = replace(t, links, "$1")
         t = replace(t, marks, "")
         t = replace(t, italics, "$1$2")
+        t = replace(t, underlines, "")
+        t = replace(t, breaks, " ")
         return t
+    }
+
+    /// Table rows as their cell text, two spaces apart, without the pipes.
+    private static func tableText(_ s: String) -> String {
+        let ns = s as NSString
+        var out = s as NSString
+        for m in tableRows.matches(in: s, range: NSRange(location: 0, length: ns.length)).reversed() {
+            var row = replace(ns.substring(with: m.range), tableEdges, "")
+            row = replace(row, pipes, "  ").replacingOccurrences(of: "\\|", with: "|")
+            out = out.replacingCharacters(in: m.range, with: row) as NSString
+        }
+        return out as String
     }
 
     /// Unique lowercase #tags, in order of first appearance.
@@ -102,16 +128,28 @@ enum BlockKind: Equatable {
 
 struct LineBlock: Equatable {
     var kind: BlockKind
-    /// Length of the syntax prefix in UTF-16 units (NSString / NSRange units).
+    /// Length of the syntax prefix in UTF-16 units (NSString / NSRange units). For a list item it includes the leading spaces.
     var prefix: Int
+    /// How deep a list item is nested: 0 at the top. The desktop app writes four spaces per level.
+    var indent = 0
+
+    /// The deepest level a list can nest to (six levels, like the desktop app).
+    static let maxIndent = 5
+
+    /// The nesting level for a run of leading whitespace. Two to five spaces is one level, so hand-typed lists nest too.
+    static func level(_ whitespace: String) -> Int {
+        var width = 0
+        for ch in whitespace.utf16 { width += ch == 9 ? 4 : 1 }
+        return min(maxIndent, (width + 2) / 4)
+    }
 
     private static func re(_ p: String) -> NSRegularExpression { try! NSRegularExpression(pattern: p) }
     private static let heading = re(#"^(#{1,3})\s+"#)
     private static let rule = re(#"^\s*(-{3,}|\*{3,})\s*$"#)
     private static let quote = re(#"^>\s?"#)
-    private static let task = re(#"^\s*[-*]\s+\[( |x|X)\](\s+|$)"#)
-    private static let bullet = re(#"^\s*[-*]\s+"#)
-    private static let ordered = re(#"^\s*(\d+)[.)]\s+"#)
+    private static let task = re(#"^([ \t]*)[-*]\s+\[( |x|X)\](\s+|$)"#)
+    private static let bullet = re(#"^([ \t]*)[-*]\s+"#)
+    private static let ordered = re(#"^([ \t]*)(\d+)[.)]\s+"#)
 
     /// Parses a single line (without its newline).
     static func parse(_ line: String) -> LineBlock {
@@ -123,12 +161,14 @@ struct LineBlock: Equatable {
         if rule.firstMatch(in: line, range: all) != nil { return LineBlock(kind: .rule, prefix: ns.length) }
         if let m = quote.firstMatch(in: line, range: all) { return LineBlock(kind: .quote, prefix: m.range.length) }
         if let m = task.firstMatch(in: line, range: all) {
-            let mark = ns.substring(with: m.range(at: 1))
-            return LineBlock(kind: .task(mark != " "), prefix: m.range.length)
+            let mark = ns.substring(with: m.range(at: 2))
+            return LineBlock(kind: .task(mark != " "), prefix: m.range.length, indent: level(ns.substring(with: m.range(at: 1))))
         }
-        if let m = bullet.firstMatch(in: line, range: all) { return LineBlock(kind: .bullet, prefix: m.range.length) }
+        if let m = bullet.firstMatch(in: line, range: all) {
+            return LineBlock(kind: .bullet, prefix: m.range.length, indent: level(ns.substring(with: m.range(at: 1))))
+        }
         if let m = ordered.firstMatch(in: line, range: all) {
-            return LineBlock(kind: .ordered(Int(ns.substring(with: m.range(at: 1))) ?? 1), prefix: m.range.length)
+            return LineBlock(kind: .ordered(Int(ns.substring(with: m.range(at: 2))) ?? 1), prefix: m.range.length, indent: level(ns.substring(with: m.range(at: 1))))
         }
         return LineBlock(kind: .paragraph, prefix: 0)
     }

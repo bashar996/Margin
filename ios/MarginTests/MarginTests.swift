@@ -30,6 +30,167 @@ final class MarkdownTextTests: XCTestCase {
     }
 }
 
+final class MarkdownDocTests: XCTestCase {
+    private func roles(_ s: String) -> [DocLine.Role] { MarkdownDoc.lines(s).map(\.role) }
+
+    func testLinesCoverTheText() {
+        XCTAssertEqual(MarkdownDoc.lines("").map(\.range), [NSRange(location: 0, length: 0)])
+        XCTAssertEqual(MarkdownDoc.lines("a\nb").map(\.range), [NSRange(location: 0, length: 1), NSRange(location: 2, length: 1)])
+        XCTAssertEqual(MarkdownDoc.lines("a\n").map(\.range), [NSRange(location: 0, length: 1), NSRange(location: 2, length: 0)])
+    }
+
+    func testCodeBlock() {
+        XCTAssertEqual(roles("```swift\n- not a list\n```\n- a list"), [
+            .fenceOpen("swift"), .code, .fenceClose, .block(LineBlock(kind: .bullet, prefix: 2)),
+        ])
+        XCTAssertEqual(roles("```\nopen to the end"), [.fenceOpen(""), .code])
+    }
+
+    func testCallout() {
+        // As the desktop writes it: the marker on a line of its own.
+        XCTAssertEqual(roles("> [!note]\n> one\n> two\nafter"), [
+            .calloutMarker, .callout(prefix: 2, first: true), .callout(prefix: 2, first: false), .block(LineBlock(kind: .paragraph, prefix: 0)),
+        ])
+        XCTAssertEqual(roles("> [!note] one\n> two"), [.callout(prefix: 10, first: true), .callout(prefix: 2, first: false)])
+        // A marker with nothing quoted under it is an ordinary quote.
+        XCTAssertEqual(roles("> [!note]\nplain"), [.block(LineBlock(kind: .quote, prefix: 2)), .block(LineBlock(kind: .paragraph, prefix: 0))])
+        // A marker further down a quote is just text.
+        XCTAssertEqual(roles("> one\n> [!note]"), [.block(LineBlock(kind: .quote, prefix: 2)), .block(LineBlock(kind: .quote, prefix: 2))])
+    }
+
+    func testTable() {
+        let md = "| A | B |\n| --- | --- |\n| 1 | x \\| y |\nafter"
+        XCTAssertEqual(roles(md), [.tableHead, .tableRule, .tableRow, .block(LineBlock(kind: .paragraph, prefix: 0))])
+        let tables = MarkdownDoc.tables(md)
+        XCTAssertEqual(tables.count, 1)
+        XCTAssertEqual(tables[0].data.rows, [["A", "B"], ["1", "x | y"]])
+        XCTAssertEqual(tables[0].range, NSRange(location: 0, length: (md as NSString).length - 6))
+        XCTAssertEqual(tables[0].data.markdown, "| A | B |\n| --- | --- |\n| 1 | x \\| y |")
+        // A line of bars without a rule under it is ordinary text.
+        XCTAssertEqual(roles("| A | B |\nplain"), [.block(LineBlock(kind: .paragraph, prefix: 0)), .block(LineBlock(kind: .paragraph, prefix: 0))])
+    }
+
+    func testEmptyTableRoundTrips() {
+        let md = TableData(columns: 3, rows: 3).markdown
+        XCTAssertEqual(md, "|  |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |")
+        XCTAssertEqual(MarkdownDoc.tables(md).first?.data, TableData(columns: 3, rows: 3))
+    }
+
+    func testTableRowsAndColumns() {
+        var t = TableData(rows: [["A", "B"], ["1", "2"]])
+        t.addRow(after: 1)
+        t.addColumn(after: 0)
+        XCTAssertEqual(t.rows, [["A", "", "B"], ["1", "", "2"], ["", "", ""]])
+        t.deleteColumn(1)
+        t.deleteRow(2)
+        XCTAssertEqual(t.rows, [["A", "B"], ["1", "2"]])
+        t.deleteRow(0)
+        t.deleteRow(1)
+        XCTAssertEqual(t.rows.count, 2, "the header and the last row stay")
+    }
+
+    func testNestedListLevels() {
+        XCTAssertEqual(LineBlock.parse("    - a"), LineBlock(kind: .bullet, prefix: 6, indent: 1))
+        XCTAssertEqual(LineBlock.parse("  - a").indent, 1, "two spaces nest too")
+        XCTAssertEqual(LineBlock.parse("        1. a"), LineBlock(kind: .ordered(1), prefix: 11, indent: 2))
+        XCTAssertEqual(LineBlock.parse("    - [x] a"), LineBlock(kind: .task(true), prefix: 10, indent: 1))
+    }
+
+    func testPlainTextOfNewBlocks() {
+        XCTAssertEqual(MarkdownText.plain("```js\nlet a\n```"), "\nlet a\n")
+        XCTAssertEqual(MarkdownText.plain("| A | B |\n| --- | --- |\n| 1 | 2 |"), "A  B\n\n1  2")
+        XCTAssertEqual(MarkdownText.plain("> [!note]\n> Remember <u>this</u>"), "\nRemember this")
+    }
+}
+
+final class BlockEditingTests: XCTestCase {
+    private func r(_ loc: Int, _ len: Int = 0) -> NSRange { NSRange(location: loc, length: len) }
+
+    func testReturnKeepsANestedItemAtItsLevel() {
+        XCTAssertEqual(TextOps.returnKey("- a\n    - b", r(11)), TextOps.Edit(text: "- a\n    - b\n    - ", selection: r(18)))
+        // An empty nested item lifts out one level before it leaves the list.
+        XCTAssertEqual(TextOps.returnKey("- a\n    - ", r(10)), TextOps.Edit(text: "- a\n- ", selection: r(6)))
+    }
+
+    func testNestAndLift() {
+        XCTAssertEqual(TextOps.indent("- a\n- b", r(7), by: 1), TextOps.Edit(text: "- a\n    - b", selection: r(11)))
+        XCTAssertEqual(TextOps.indent("- a", r(3), by: 1).text, "- a", "the first item has nothing to nest under")
+        XCTAssertEqual(TextOps.indent("- a\n    - b", r(11), by: -1), TextOps.Edit(text: "- a\n- b", selection: r(7)))
+        XCTAssertEqual(TextOps.indent("- a", r(3), by: -1), TextOps.Edit(text: "a", selection: r(1)))
+        XCTAssertEqual(TextOps.backspace("- a\n    - b", r(10)), TextOps.Edit(text: "- a\n- b", selection: r(6)))
+    }
+
+    func testReturnInCode() {
+        // Return after typing the fence opens a block and puts the caret inside.
+        XCTAssertEqual(TextOps.returnKey("```", r(3)), TextOps.Edit(text: "```\n\n```", selection: r(4)))
+        // Inside code a line is just a line, even one that looks like a list.
+        XCTAssertNil(TextOps.returnKey("```\n- a\n```", r(7)))
+        // An empty last line leaves the block.
+        XCTAssertEqual(TextOps.returnKey("```\nfoo\n\n```", r(8)), TextOps.Edit(text: "```\nfoo\n```\n", selection: r(12)))
+        XCTAssertEqual(TextOps.returnKey("```\nfoo\n\n```\nbar", r(8)), TextOps.Edit(text: "```\nfoo\n```\n\nbar", selection: r(12)))
+    }
+
+    func testBackspaceAroundCode() {
+        XCTAssertEqual(TextOps.backspace("```\n\n```", r(4)), TextOps.Edit(text: "", selection: r(0)), "an empty block goes")
+        XCTAssertEqual(TextOps.backspace("```\nfoo\n```", r(4)), TextOps.Edit(text: "```\nfoo\n```", selection: r(4)), "a block with code stays")
+        // From the line after a block the caret steps back into the code.
+        XCTAssertEqual(TextOps.backspace("```\nfoo\n```\nbar", r(12)), TextOps.Edit(text: "```\nfoo\n```\nbar", selection: r(7)))
+    }
+
+    func testCalloutTyping() {
+        XCTAssertEqual(TextOps.returnKey("> [!note]\n> a", r(13)), TextOps.Edit(text: "> [!note]\n> a\n> ", selection: r(16)))
+        XCTAssertEqual(TextOps.returnKey("> [!note]\n> a\n> ", r(16)), TextOps.Edit(text: "> [!note]\n> a\n", selection: r(14)))
+        XCTAssertEqual(TextOps.backspace("> [!note]\n> a", r(12)), TextOps.Edit(text: "a", selection: r(0)), "at its start a callout becomes text")
+        XCTAssertEqual(TextOps.backspace("> [!note]\n> a\n> b", r(16)), TextOps.Edit(text: "> [!note]\n> ab", selection: r(13)))
+    }
+
+    func testToggleCalloutAndCode() {
+        XCTAssertEqual(TextOps.toggleCallout("hello", r(2)), TextOps.Edit(text: "> [!note]\n> hello", selection: r(17)))
+        XCTAssertEqual(TextOps.toggleCallout("> [!note]\n> hello", r(14)), TextOps.Edit(text: "hello", selection: r(2)))
+        XCTAssertEqual(TextOps.toggleCode("let a", r(2)), TextOps.Edit(text: "```\nlet a\n```\n", selection: r(6)))
+        XCTAssertEqual(TextOps.toggleCode("```\nlet a\n```\n", r(6)), TextOps.Edit(text: "let a\n", selection: r(2)))
+    }
+
+    func testCaretPassesOverHiddenLines() {
+        let code = "a\n```\nfoo\n```\nb"
+        // Stepping right from the end of "a" lands in the code; left from the start of "b" lands at its end.
+        XCTAssertEqual(TextOps.snap(code, r(2), from: 1), r(6))
+        XCTAssertEqual(TextOps.snap(code, r(13), from: 14), r(9))
+        XCTAssertEqual(TextOps.snap(code, r(10), from: 9), r(14))
+        XCTAssertNil(TextOps.snap(code, r(7), from: 6))
+        // A callout's marker line and prefix are skipped the same way.
+        XCTAssertEqual(TextOps.snap("> [!note]\n> a", r(0)), r(12))
+        // A table is passed over whole.
+        let table = "a\n| A |\n| --- |\n| 1 |\nb"
+        XCTAssertEqual(TextOps.snap(table, r(2), from: 1), r(22))
+        XCTAssertEqual(TextOps.snap(table, r(21), from: 22), r(1))
+    }
+
+    func testTablesAreEditedWhole() {
+        let md = "a\n| A |\n| --- |\n| 1 |\nb"
+        XCTAssertTrue(TextOps.breaksTable(md, r(5)), "typing inside the Markdown")
+        XCTAssertTrue(TextOps.breaksTable(md, r(1, 1)), "deleting the line break before it")
+        XCTAssertTrue(TextOps.breaksTable(md, r(21, 1)), "deleting the line break after it")
+        XCTAssertFalse(TextOps.breaksTable(md, r(1)), "typing at the end of the line above")
+        XCTAssertFalse(TextOps.breaksTable(md, r(2, 19)), "deleting all of it")
+        XCTAssertFalse(TextOps.breaksTable(md, r(23)))
+        XCTAssertEqual(TextOps.replaceTable(md, index: 0, with: nil, selection: r(23))?.text, "a\nb")
+        XCTAssertEqual(TextOps.replaceTable(md, index: 0, with: TableData(rows: [["A"], ["2"]]), selection: r(0))?.text, "a\n| A |\n| --- |\n| 2 |\nb")
+    }
+
+    func testInsertTable() {
+        let e = TextOps.insertTable("a", r(1), columns: 2, rows: 2)
+        XCTAssertEqual(e.text, "a\n|  |  |\n| --- | --- |\n|  |  |\n")
+        XCTAssertEqual(e.selection, r((e.text as NSString).length))
+        XCTAssertEqual(MarkdownDoc.tables(e.text).count, 1)
+    }
+
+    func testUnderline() {
+        XCTAssertEqual(TextOps.toggleWrap("hello world", r(6, 5), open: "<u>", close: "</u>"), TextOps.Edit(text: "hello <u>world</u>", selection: r(9, 5)))
+        XCTAssertEqual(TextOps.toggleWrap("hello <u>world</u>", r(9, 5), open: "<u>", close: "</u>"), TextOps.Edit(text: "hello world", selection: r(6, 5)))
+    }
+}
+
 final class LineBlockTests: XCTestCase {
     func testParse() {
         XCTAssertEqual(LineBlock.parse("# A"), LineBlock(kind: .h1, prefix: 2))

@@ -10,9 +10,9 @@ struct SyncSettingsView: View {
     @State private var busy = false
 
     var body: some View {
-        let ink = Color(uiColor: palette.ink), ink3 = Color(uiColor: palette.ink3), accent = Color(uiColor: palette.accent)
+        let ink = Color(uiColor: palette.ink), ink2 = Color(uiColor: palette.ink2), accent = Color(uiColor: palette.accent)
         VStack(alignment: .leading, spacing: 12) {
-            Text("SYNC").font(.margin(Fonts.ui, 11)).tracking(0.9).foregroundStyle(ink3)
+            Text("Sync").marginLabel(palette)
 
             switch sync.state {
             case .unavailable:
@@ -49,7 +49,7 @@ struct SyncSettingsView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Syncing as \(sync.email ?? "")").font(.margin(Fonts.ui, 15, weight: .medium)).foregroundStyle(ink)
                         Text(sync.error ?? sync.lastSync.map { "Up to date · " + $0.formatted(date: .omitted, time: .shortened) } ?? "")
-                            .font(.margin(Fonts.ui, 12.5)).foregroundStyle(sync.error == nil ? ink3 : accent)
+                            .font(.margin(Fonts.ui, 12.5)).foregroundStyle(sync.error == nil ? ink2 : accent)
                     }
                     Spacer()
                     signOutButton
@@ -66,7 +66,7 @@ struct SyncSettingsView: View {
     }
 
     private func note(_ s: String) -> some View {
-        Text(s).font(.margin(Fonts.ui, 13)).foregroundStyle(Color(uiColor: palette.ink3)).fixedSize(horizontal: false, vertical: true)
+        Text(s).font(.margin(Fonts.ui, 13)).foregroundStyle(Color(uiColor: palette.ink2)).fixedSize(horizontal: false, vertical: true)
     }
 
     private func primaryLabel(_ s: String) -> some View {
@@ -74,14 +74,14 @@ struct SyncSettingsView: View {
             .font(.margin(Fonts.ui, 14, weight: .medium))
             .foregroundStyle(Color(uiColor: palette.paper))
             .padding(.horizontal, 16)
-            .frame(height: 38)
+            .frame(height: 44)
             .background(RoundedRectangle(cornerRadius: 9).fill(Color(uiColor: palette.ink)))
     }
 
     private var signOutButton: some View {
         Button("Sign out") { sync.signOut() }
             .font(.margin(Fonts.ui, 13.5))
-            .foregroundStyle(Color(uiColor: palette.ink3))
+            .foregroundStyle(Color(uiColor: palette.ink2))
     }
 
     private func submit(_ isNew: Bool) {
@@ -104,11 +104,11 @@ struct SyncSettingsView: View {
 
 private struct FieldStyle: ViewModifier {
     let palette: Palette
-    func body(content: Content) -> some View {
+    func body(content: FieldStyle.Content) -> some View {
         content
             .font(.margin(Fonts.ui, 15))
             .padding(.horizontal, 12)
-            .frame(height: 42)
+            .frame(height: 44)
             .background(RoundedRectangle(cornerRadius: 9).fill(Color(uiColor: palette.hover)))
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)

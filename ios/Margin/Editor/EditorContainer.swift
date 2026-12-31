@@ -6,6 +6,8 @@ final class MarginTextView: UITextView {
     let marginStorage = NSTextStorage()
     let marginLayout = MarginLayoutManager()
     let placeholder = UILabel()
+    /// Called after the text view lays out, so the editor can keep its table grids in place.
+    var onLayout: (() -> Void)?
 
     init() {
         let container = NSTextContainer(size: CGSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
@@ -27,6 +29,7 @@ final class MarginTextView: UITextView {
         let w = max(0, bounds.width - x - textContainerInset.right - textContainer.lineFragmentPadding)
         let h = placeholder.sizeThatFits(CGSize(width: w, height: .greatestFiniteMagnitude)).height
         placeholder.frame = CGRect(x: x, y: textContainerInset.top, width: w, height: h)
+        onLayout?()
     }
 }
 
@@ -38,6 +41,8 @@ final class EditorContainer: UIScrollView {
     private var headerHeight: NSLayoutConstraint!
     private var lastHeight: CGFloat = 0
     let side: CGFloat = 22
+    /// On wide screens (iPad) the page stays a readable column, centred.
+    let maxColumn: CGFloat = 680
 
     init() {
         super.init(frame: .zero)
@@ -60,15 +65,20 @@ final class EditorContainer: UIScrollView {
         let g = contentLayoutGuide
         headerHeight = hv.heightAnchor.constraint(equalToConstant: 100)
         let pad = textView.textContainer.lineFragmentPadding
+        // The header fills the width less the side margins, up to `maxColumn`.
+        let fill = hv.widthAnchor.constraint(equalTo: g.widthAnchor, constant: -2 * side)
+        fill.priority = .defaultHigh
         NSLayoutConstraint.activate([
             g.widthAnchor.constraint(equalTo: frameLayoutGuide.widthAnchor),
             hv.topAnchor.constraint(equalTo: g.topAnchor, constant: 18),
-            hv.leadingAnchor.constraint(equalTo: g.leadingAnchor, constant: side),
-            hv.trailingAnchor.constraint(equalTo: g.trailingAnchor, constant: -side),
+            hv.centerXAnchor.constraint(equalTo: g.centerXAnchor),
+            hv.widthAnchor.constraint(lessThanOrEqualToConstant: maxColumn),
+            hv.widthAnchor.constraint(lessThanOrEqualTo: g.widthAnchor, constant: -2 * side),
+            fill,
             headerHeight,
             textView.topAnchor.constraint(equalTo: hv.bottomAnchor, constant: 10),
-            textView.leadingAnchor.constraint(equalTo: g.leadingAnchor, constant: side - pad),
-            textView.trailingAnchor.constraint(equalTo: g.trailingAnchor, constant: -side + pad),
+            textView.leadingAnchor.constraint(equalTo: hv.leadingAnchor, constant: -pad),
+            textView.trailingAnchor.constraint(equalTo: hv.trailingAnchor, constant: pad),
             textView.bottomAnchor.constraint(equalTo: g.bottomAnchor, constant: -140),
             textView.heightAnchor.constraint(greaterThanOrEqualToConstant: 260),
         ])
@@ -77,7 +87,7 @@ final class EditorContainer: UIScrollView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     override func layoutSubviews() {
-        let w = bounds.width - 2 * side
+        let w = min(bounds.width - 2 * side, maxColumn)
         if w > 0 {
             let h = header.sizeThatFits(in: CGSize(width: w, height: .greatestFiniteMagnitude)).height
             if abs(headerHeight.constant - h) > 0.5 { headerHeight.constant = h }

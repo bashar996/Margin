@@ -30,6 +30,8 @@ struct Settings: Codable, Equatable {
     var theme = "System"
     /// "Serif" (Newsreader) or "Sans" (Instrument Sans).
     var font = "Serif"
+    /// "Small", "Default" or "Large": the size of all text in the app. Same key as the desktop app.
+    var textSize = "Default"
     var prompt = true
     var otd = true
     var wide: Bool?
@@ -43,6 +45,7 @@ struct Settings: Codable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         theme = try c.decodeIfPresent(String.self, forKey: .theme) ?? "System"
         font = try c.decodeIfPresent(String.self, forKey: .font) ?? "Serif"
+        textSize = try c.decodeIfPresent(String.self, forKey: .textSize) ?? "Default"
         prompt = try c.decodeIfPresent(Bool.self, forKey: .prompt) ?? true
         otd = try c.decodeIfPresent(Bool.self, forKey: .otd) ?? true
         wide = try c.decodeIfPresent(Bool.self, forKey: .wide)

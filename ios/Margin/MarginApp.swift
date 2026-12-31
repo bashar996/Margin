@@ -29,22 +29,17 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        let palette = Palette.forTheme(store.settings.theme, scheme: scheme)
+        // The text size is set before the palette goes out, so every view that redraws for it already sees the new size.
+        let scale = Fonts.scale(for: store.settings.textSize)
+        let _ = (Fonts.scale = scale)
+        let palette = Palette.forTheme(store.settings.theme, scheme: scheme).scaled(scale)
 
-        NavigationSplitView {
-            EntryListView()
-        } detail: {
-            if let id = store.selectedID, store.entry(id) != nil {
-                EditorView(entryID: id).id(id)
-            } else {
-                EditorView(entryID: "")
+        AppShell()
+            .environment(\.palette, palette)
+            .tint(Color(uiColor: palette.accent))
+            .preferredColorScheme(store.settings.theme == "Night" ? .dark : store.settings.theme == "Paper" ? .light : nil)
+            .onChange(of: phase) { _, newPhase in
+                if newPhase != .active { store.saveNow() }
             }
-        }
-        .environment(\.palette, palette)
-        .tint(Color(uiColor: palette.accent))
-        .preferredColorScheme(store.settings.theme == "Night" ? .dark : store.settings.theme == "Paper" ? .light : nil)
-        .onChange(of: phase) { _, newPhase in
-            if newPhase != .active { store.saveNow() }
-        }
     }
 }
