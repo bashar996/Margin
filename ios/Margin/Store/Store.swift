@@ -56,9 +56,14 @@ final class Store {
         history = read([String: [Snapshot]].self, "history") ?? [:]
         var list = read([Entry].self, "entries") ?? []
         var seeded = false
-        if list.isEmpty { list = Content.seed(now: now); seeded = true }
+        // Samples deleted here stay deleted, and a journal emptied on purpose stays empty.
+        let gone = tombstones
+        if list.isEmpty, meta.seedV2 != true || gone.isEmpty {
+            list = Content.seed(now: now).filter { gone[$0.id] == nil }; seeded = true
+        }
+        list = Content.settleSamples(list)
         if meta.seedV2 != true {
-            for x in Content.extraSeed(now: now) where !list.contains(where: { $0.id == x.id }) { list.append(x) }
+            for x in Content.extraSeed(now: now) where gone[x.id] == nil && !list.contains(where: { $0.id == x.id }) { list.append(x) }
             meta.seedV2 = true; seeded = true
         }
         entries = list.sorted { $0.created > $1.created }
@@ -173,6 +178,7 @@ final class Store {
             t[r.id] = nil
         }
         for d in p.deletes { byId[d.id] = nil; t[d.id] = d.updated }
+        for id in p.drops { byId[id] = nil }
         meta.tombstones = t
         write("meta", meta)
         entries = byId.values.sorted { $0.created > $1.created }

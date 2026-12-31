@@ -487,6 +487,28 @@ final class SyncPlanTests: XCTestCase {
         XCTAssertEqual(full.pushTombstones, [Tombstone(id: "gone", updated: 7)])
     }
 
+    func testUnreadableRemoteIsLeftAlone() {
+        XCTAssertEqual(SyncPlan.make(local: [e("a", 20)], tombstones: [:], remote: ["a": doc(20, nil), "b": doc(9, nil)], full: true), SyncPlan())
+        XCTAssertEqual(SyncPlan.make(local: [e("a", 30)], tombstones: [:], remote: ["a": doc(20, nil)], full: true).pushEntries.map(\.id), ["a"])
+    }
+
+    func testSamplesNeverReplaceOrBringBackEntries() {
+        let samples = Content.seed()
+        XCTAssertTrue(samples.allSatisfy(isSample))
+        // s1 was edited, s2 deleted, s3 deleted before markers existed; the rest are as they came.
+        var remote: [String: RemoteDoc] = [:]
+        for s in samples where s.id != "s3" { remote[s.id] = doc(0, s) }
+        remote["s1"] = doc(500, e("s1", 500, body: "My own words"))
+        remote["s2"] = doc(600, nil, deleted: true)
+        let p = SyncPlan.make(local: samples, tombstones: [:], remote: remote, full: true)
+        XCTAssertEqual(p.upserts.map(\.body), ["My own words"])
+        XCTAssertEqual(p.deletes, [Tombstone(id: "s2", updated: 600)])
+        XCTAssertEqual(p.drops, ["s3"])
+        XCTAssertEqual(p.pushEntries, [])
+        // On a new account they are synced like anything else.
+        XCTAssertEqual(SyncPlan.make(local: samples, tombstones: [:], remote: [:], full: true).pushEntries.count, samples.count)
+    }
+
     func testMissingUpdatedFallsBackToCreated() {
         XCTAssertEqual(updatedAt(e("a", nil)), 1)
     }
@@ -526,6 +548,36 @@ final class StoreSyncTests: XCTestCase {
         store.delete("s2")
         XCTAssertNotNil(store.tombstones["s2"])
         XCTAssertNotNil(Store(directory: dir).tombstones["s2"], "markers are saved")
+    }
+
+    func testDeletedSamplesStayDeleted() {
+        let store = Store(directory: dir)
+        for e in store.entries { store.delete(e.id) }
+        store.saveNow()
+        XCTAssertEqual(Store(directory: dir).entries, [])
+    }
+
+    func testOnlyUntouchedOlderSamplesGetTimeZero() throws {
+        var old = Content.seed().map { e in var e = e; e.updated = nil; return e }
+        old[1].body += " And a line of my own."
+        old[2].updated = 700
+        old[3].pinned = true
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try JSONEncoder().encode(old).write(to: dir.appendingPathComponent("entries.json"))
+        let store = Store(directory: dir)
+        XCTAssertEqual(store.entry("s1")?.updated, 0)
+        XCTAssertNil(store.entry("s2")?.updated)
+        XCTAssertEqual(store.entry("s3")?.updated, 700)
+        XCTAssertNil(store.entry("s4")?.updated)
+    }
+
+    func testDroppedSamplesLeaveNoMarker() {
+        let store = Store(directory: dir)
+        var plan = SyncPlan()
+        plan.drops = ["s3"]
+        store.applyRemote(plan)
+        XCTAssertNil(store.entry("s3"))
+        XCTAssertNil(store.tombstones["s3"])
     }
 
     func testApplyRemoteKeepsOverwrittenVersionAndCover() {

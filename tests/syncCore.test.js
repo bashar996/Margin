@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { plan, updatedAt, deriveKeyBytes, importKey, seal, open, verifyKey, randomBytes, CHECK_TEXT } from '../src/syncCore.js';
+import { plan, isSample, commitSize, MAX_COMMIT, updatedAt, deriveKeyBytes, importKey, seal, open, verifyKey, randomBytes, CHECK_TEXT } from '../src/syncCore.js';
+import { seed, settleSamples } from '../src/content.js';
 
 const e = (id, updated, extra = {}) => ({ id, kind: 'idea', created: 1, title: id, body: '', updated, ...extra });
 const doc = (updated, entry, deleted = false) => ({ updated, deleted, entry });
@@ -78,5 +79,46 @@ describe('encryption', () => {
     expect(Buffer.from(raw).toString('hex')).toBe('2e7cecab317547072441ba3a11f656e8e5d5c659ae2b1c27bef4dc3c8d2374dc');
     const blob = await seal(await importKey(raw), '{"id":"e1","title":"Café ☾"}', nonce);
     expect(blob).toBe('oKGio6Slpqeoqaqr/POsLXRifzIimyeZtV+xQtGNyWBPRKuIrwzv53LUFZg7blEZlN0/e9G3xRxlBF0=');
+  });
+});
+
+describe('sample entries', () => {
+  const samples = seed();
+  const at = (e, updated) => ({ ...e, updated });
+  it('come with an updated time of 0', () => {
+    expect(samples.every(e => e.updated === 0 && isSample(e))).toBe(true);
+  });
+  it('never replace or bring back entries on an account that has any', () => {
+    const remote = new Map(samples.filter(e => e.id !== 's3').map(e => [e.id, { updated: 0, deleted: false, entry: e }]));
+    remote.set('s1', { updated: 500, deleted: false, entry: at({ ...samples[0], body: 'My own words' }, 500) });
+    remote.set('s2', { updated: 600, deleted: true, entry: null });
+    const p = plan(samples, {}, remote, { full: true });
+    expect(p.upserts.map(e => e.body)).toEqual(['My own words']);
+    expect(p.deletes).toEqual([{ id: 's2', updated: 600 }]);
+    expect(p.drops).toEqual(['s3']);
+    expect(p.pushEntries).toEqual([]);
+  });
+  it('are synced like anything else on a new account, and once edited', () => {
+    expect(plan(samples, {}, new Map(), { full: true }).pushEntries).toHaveLength(samples.length);
+    const edited = at(samples[2], 700), other = { updated: 1, deleted: false, entry: { id: 'x' } };
+    expect(plan([edited], {}, new Map([['x', other]]), { full: true }).pushEntries).toEqual([edited]);
+  });
+  it('from an older version get time 0 only while they are as they came', () => {
+    const old = samples.map(({ updated, ...e }) => e);
+    old[1] = { ...old[1], body: old[1].body + ' More.' };
+    old[2] = { ...old[2], updated: 700 };
+    const out = settleSamples(old);
+    expect(out[0].updated).toBe(0);
+    expect(out[1].updated).toBeUndefined();
+    expect(out[2].updated).toBe(700);
+  });
+});
+
+describe('commitSize', () => {
+  it('is never under what the documents take', () => {
+    const doc = ['users/u/entries/é', { updated: 1, deleted: false, data: 'x'.repeat(5000) }];
+    expect(commitSize([doc])).toBeGreaterThan(5000);
+    expect(commitSize([doc, doc])).toBe(2 * commitSize([doc]));
+    expect(MAX_COMMIT).toBeLessThan(10 * 1024 * 1024);
   });
 });

@@ -12,6 +12,9 @@ export const CHECK_TEXT = 'margin-sync-v1';
 /** When an entry last changed. Entries written before sync existed fall back to `created`. */
 export const updatedAt = e => e.updated ?? e.created ?? 0;
 
+/** An untouched sample entry. Samples carry time 0, so anything a person did to one is always newer. */
+export const isSample = e => e.updated === 0;
+
 const contentOf = e => JSON.stringify([e.title, e.body, e.kind, e.horizon, e.icon, e.cover, !!e.pinned, !!e.archived]);
 
 /**
@@ -21,17 +24,22 @@ const contentOf = e => JSON.stringify([e.title, e.body, e.kind, e.horizon, e.ico
  * otherwise only the ids in `remote` are considered (live updates).
  * The most recent change wins; a local version that loses is returned in `overwritten`
  * so it can be kept in version history.
+ * A remote doc this key can't read has no `entry`: it is left alone unless the local version is newer.
+ * An untouched sample the account doesn't have is listed in `drops` (removed here, no marker) and not
+ * pushed: it may have been deleted elsewhere before deletion markers existed.
  */
 export function plan(localEntries, tombstones, remote, { full = false } = {}) {
   const local = new Map(localEntries.map(e => [e.id, e]));
   const ids = new Set(remote.keys());
   if (full) { for (const id of local.keys()) ids.add(id); for (const id of Object.keys(tombstones)) ids.add(id); }
   const out = { upserts: [], deletes: [], pushEntries: [], pushTombstones: [], overwritten: [] };
+  const drops = [];
   for (const id of ids) {
     const L = local.get(id), T = tombstones[id], R = remote.get(id);
     const localTime = L ? updatedAt(L) : T ?? -Infinity;
     if (!R) {
-      if (L) out.pushEntries.push(L);
+      if (L && isSample(L) && remote.size) drops.push(id);
+      else if (L) out.pushEntries.push(L);
       else if (T != null) out.pushTombstones.push({ id, updated: T });
       continue;
     }
@@ -46,7 +54,24 @@ export function plan(localEntries, tombstones, remote, { full = false } = {}) {
       else if (T != null && !R.deleted) out.pushTombstones.push({ id, updated: T });
     }
   }
+  if (drops.length) out.drops = drops;
   return out;
+}
+
+// ---------- size of a commit ----------
+
+// Google's pages disagree: 10 MiB per transaction (Transactions guide) and 18 MiB per request
+// (Quotas page), both read on 31 December 2026. This stays under the lower one, with room to spare.
+export const MAX_COMMIT = 9 * 1024 * 1024;
+
+/**
+ * Bytes a commit takes on the wire, rounded up. `docs` are [path, fields] pairs. Each document also
+ * counts for its name, precondition and index entries (an indexed string counts at most 1500 bytes, twice).
+ */
+export function commitSize(docs) {
+  let n = 0;
+  for (const [path, fields] of docs) n += enc.encode(JSON.stringify(fields)).length + 3 * path.length + 4096;
+  return n;
 }
 
 // ---------- encryption (WebCrypto: works in the Electron renderer and in Node) ----------

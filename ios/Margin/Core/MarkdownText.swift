@@ -17,7 +17,7 @@ enum MarkdownText {
     private static let calloutMarks = re(#"^>\s?\[![\w-]+\][ \t]*"#, .anchorsMatchLines)
     private static let underlines = re(#"</?u>"#, .caseInsensitive)
     private static let breaks = re(#"<br\s*/?>"#, .caseInsensitive)
-    private static let blockMarks = re(#"^#{1,3}\s+|^>\s?|^\s*[-*]\s+(\[[ xX]\]\s+)?|^\s*\d+[.)]\s+"#, .anchorsMatchLines)
+    private static let blockMarks = re(#"^#{1,3}\s+|^>\s?|^[ \t]*[-*]\s+(\[[ xX]\]\s+)?|^[ \t]*\d+[.)]\s+"#, .anchorsMatchLines)
     private static let rules = re(#"^(-{3,}|\*{3,})$"#, .anchorsMatchLines)
     private static let links = re(#"\[([^\]]+)\]\([^)]*\)"#)
     private static let marks = re(#"\*\*|==|~~|`"#)

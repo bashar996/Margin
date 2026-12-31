@@ -20,6 +20,8 @@ To try it without a phone, pick an iPhone simulator from the device menu and pre
 
 To turn on sync, follow **Sync (Firebase)** in the main [README](../README.md): you'll add `GoogleService-Info.plist` to `ios/Margin/` and put its `REVERSED_CLIENT_ID` in `ios/Config/Info.plist`. Without those files the app still builds and runs; Settings just says sync isn't set up. The first build after this change downloads the Firebase and Google Sign-In packages, which takes a few minutes.
 
+When a new passphrase is set on the Mac, sync here locks and Settings asks for the new one. Edits made meanwhile stay on the phone and go out once it's typed. See “A new passphrase” and “Trying sync with the emulator” in the main README.
+
 ## Tests
 
 Press **⌘U** in Xcode. The tests cover the Markdown helpers, the editing rules (lists, checklists, the format bar), the entry list logic, saving and loading (including reading files written by the desktop app), the text styling, Markdown/PDF export, and the sync merge rules and encryption (including a test vector shared with the desktop app's tests, so both apps are known to encrypt identically).
@@ -49,5 +51,5 @@ The project uses Xcode 16's folder-synced groups: any file added under `Margin/`
 - The format panel doesn't show which text styles are on at the caret.
 - Not on iPhone yet: `[[` links and "Linked from", the outline in Entry details, the word count under the entry, the slash menu, ambient sounds.
 - The format panel is as wide as the keyboard it replaces. Its controls sit under the entry and the strips either side are painted to continue the list and the rail.
-- Where the system keeps the clock and status in a strip down the trailing edge (the unfolded iPhone Duo), the rail moves into that strip and starts 104 pt down (`AppShell.statusClearance`). That figure was read off one screenshot.
+- Where the system keeps the clock and status in a strip down the trailing edge (the unfolded iPhone Duo), the rail moves into that strip and starts 104 pt down (`AppShell.statusClearance`). That figure was read off one screenshot. The folded Duo reports no strip, only an occluded region in the corner (iOS 27.1 and later); the rail starts below it (`AppShell.occlusion`).
 - Text size scales type only. Controls keep their 44 pt targets.

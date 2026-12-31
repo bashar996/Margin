@@ -37,6 +37,22 @@ enum Content {
 
     // MARK: Sample entries
 
+    /// Every sample has `updated: 0`: sync then never lets one replace or bring back an entry someone edited or deleted.
+    private static func untouched(_ e: Entry) -> Entry { var e = e; e.updated = 0; return e }
+
+    /// Samples added by earlier versions have no `updated`, so they counted as changed on the day they were
+    /// added. The ones still exactly as they came get time 0; a sample someone changed is left as it is.
+    static func settleSamples(_ entries: [Entry]) -> [Entry] {
+        var known: [String: Entry] = [:]
+        for s in seed() { known[s.id] = s }
+        return entries.map { e in
+            guard let s = known[e.id], e.updated == nil, !e.isPinned, !e.isArchived,
+                  e.kind == s.kind, e.horizon == s.horizon, e.icon == s.icon, e.cover == s.cover,
+                  e.title == s.title, e.body == s.body else { return e }
+            return untouched(e)
+        }
+    }
+
     static func seed(now: Date = Date()) -> [Entry] {
         let n = (now.timeIntervalSince1970 * 1000).rounded()
         let h: Double = 3_600_000
@@ -47,7 +63,7 @@ enum Content {
             Entry(id: "s4", kind: "aspiration", horizon: "This season", created: n - 6 * day, title: "Run the coastal half", body: "Twelve weeks. Three runs a week, one of them long and slow. The goal is to finish smiling, not fast."),
             Entry(id: "s5", kind: "idea", horizon: "This year", created: n - 9 * day, title: "Letters to open in ten years", body: "Write one letter each birthday, seal it, and date it a decade ahead. A conversation with myself across time."),
             Entry(id: "s6", kind: "reflection", horizon: "This year", created: n - 14 * day, title: "On saying no more often", body: "Every yes I give out of guilt is a no to something I actually care about. Practice: wait a day before agreeing to anything new."),
-        ] + extraSeed(now: now)
+        ].map(untouched) + extraSeed(now: now)
     }
 
     /// Added once to existing libraries too, so on-this-day, links and tags have something to show.
@@ -63,7 +79,7 @@ enum Content {
         return [
             Entry(id: "s7", kind: "reflection", horizon: "This year", created: ms(yearAgo), title: "The first cold morning", body: "Radiator ticking, coffee too hot to drink. I wrote down what I want from the year ahead and then, predictably, forgot most of it.\n\nThe one that stays: [A small studio by the sea](#entry:s1). If you are reading this a year on — did you start? #studio", icon: "☾"),
             Entry(id: "s8", kind: "idea", horizon: "This year", created: ms(monthAgo), title: "A map of every street I’ve walked", body: "Colour in each street once I’ve walked it end to end. Slow cartography — the blank patches become invitations. #walking"),
-        ]
+        ].map(untouched)
     }
 
     // MARK: Dates

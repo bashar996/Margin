@@ -13,6 +13,12 @@ const CHROME = {
   Night: { bg: '#1D1C1A', symbol: '#A8A195', dark: true },
 };
 
+// Development only: keep a test run away from the real data folder and the real keychain.
+if (!app.isPackaged && process.env.MARGIN_DATA_DIR) {
+  app.setPath('userData', path.resolve(process.env.MARGIN_DATA_DIR));
+  app.commandLine.appendSwitch('use-mock-keychain');
+}
+
 // ---------- storage: one JSON file per document in the user data folder ----------
 
 const dataDir = () => app.getPath('userData');
@@ -41,6 +47,25 @@ ipcMain.handle('store:save', (e, name, value) => {
 ipcMain.on('store:saveSync', (e, name, value) => {
   try { checkDoc(name); writeJson(name + '.json', value); } catch {}
   e.returnValue = true;
+});
+
+// A copy of the journal beside the data folder ("Margin Copies/<date>"), made before a passphrase change.
+// Holds the documents above only: no sync keys and no sign-in.
+ipcMain.handle('store:copy', () => {
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const target = path.join(dataDir() + ' Copies', stamp);
+  fs.mkdirSync(target, { recursive: true, mode: 0o700 });
+  let copied = 0;
+  for (const d of DOCS) {
+    const from = file(d + '.json');
+    if (!fs.existsSync(from)) continue;
+    const to = path.join(target, d + '.json');
+    fs.copyFileSync(from, to);
+    if (!fs.readFileSync(from).equals(fs.readFileSync(to))) throw new Error('The copy of ' + d + ' doesn’t match.');
+    copied++;
+  }
+  if (!copied || !fs.existsSync(path.join(target, 'entries.json'))) throw new Error('There was nothing to copy.');
+  return target;
 });
 
 // ---------- export ----------
@@ -123,16 +148,23 @@ ipcMain.handle('auth:google', async (_e, { clientId, clientSecret }) => {
   }
 });
 
-// The derived encryption key, kept per account and encrypted with the OS keychain.
-const keyFile = uid => file('sync-key-' + uid.replace(/[^A-Za-z0-9_-]/g, '') + '.bin');
-ipcMain.handle('sync:getKey', (_e, uid) => {
-  try { return safeStorage.decryptString(fs.readFileSync(keyFile(uid))); } catch { return null; }
-});
-ipcMain.handle('sync:setKey', (_e, uid, key) => {
+// The derived encryption key, kept per account and encrypted with the OS keychain. While a passphrase
+// change waits for the server's answer, the new key is in a second file. The passphrase is never stored.
+const keyFile = (uid, kind = '') => file('sync-key-' + uid.replace(/[^A-Za-z0-9_-]/g, '') + kind + '.bin');
+function writeSecret(target, text) {
   fs.mkdirSync(dataDir(), { recursive: true });
-  fs.writeFileSync(keyFile(uid), safeStorage.encryptString(key));
-});
+  const tmp = target + '.tmp', fd = fs.openSync(tmp, 'w', 0o600);
+  try { fs.writeFileSync(fd, safeStorage.encryptString(text)); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  fs.renameSync(tmp, target);
+  if (safeStorage.decryptString(fs.readFileSync(target)) !== text) throw new Error('The key couldn’t be saved.');
+}
+const readSecret = f => { try { return safeStorage.decryptString(fs.readFileSync(f)); } catch { return null; } };
+ipcMain.handle('sync:getKey', (_e, uid) => readSecret(keyFile(uid)));
+ipcMain.handle('sync:setKey', (_e, uid, key) => writeSecret(keyFile(uid), key));
 ipcMain.handle('sync:clearKey', (_e, uid) => { fs.rmSync(keyFile(uid), { force: true }); });
+ipcMain.handle('sync:getPending', (_e, uid) => { try { return JSON.parse(readSecret(keyFile(uid, '-next'))); } catch { return null; } });
+ipcMain.handle('sync:setPending', (_e, uid, pending) => writeSecret(keyFile(uid, '-next'), JSON.stringify(pending)));
+ipcMain.handle('sync:clearPending', (_e, uid) => { fs.rmSync(keyFile(uid, '-next'), { force: true }); });
 
 // ---------- window ----------
 

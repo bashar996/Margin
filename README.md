@@ -8,7 +8,8 @@ npm run dev     # Vite + Electron with hot reload
 npm start       # build, then run the built app
 npm run dist    # package the app into release/
 npm run web     # renderer only, in a browser (saves to localStorage)
-npm test        # sync logic and encryption tests
+npm test        # editor, sync logic and encryption tests
+npm run test:sync  # passphrase changes against the Firebase emulator (made-up data; needs Java 21)
 ```
 
 - `electron/main.cjs`: window, app menu (⌘N new entry, ⌘P quick switcher, ⌘, settings, ⌘. focus mode), storage and export (Markdown, and real PDFs via `printToPDF`). Data lives in the user data folder (macOS: `~/Library/Application Support/Margin`) as `entries.json`, `settings.json`, `history.json` (version history), `days.json` (days written) and `meta.json`.
@@ -29,6 +30,29 @@ The Firebase settings are kept out of git because this repository is public. One
 5. **Mac app — Firebase.** **Project settings → Your apps → Add app → Web** (no hosting). Copy `apiKey`, `authDomain`, `projectId` and `appId` from the config it shows into a new file `config/firebase.desktop.json`, using [`config/firebase.desktop.example.json`](config/firebase.desktop.example.json) as the template.
 6. **Mac app — Google sign-in.** Open <https://console.cloud.google.com/apis/credentials> and select the same project at the top. **Create credentials → OAuth client ID → Application type: Desktop app**, name it "Margin Mac", **Create**. Copy the **Client ID** and **Client secret** into `googleDesktopClient` in `config/firebase.desktop.json`. (If Google asks you to configure the consent screen first: External, app name "Margin", your email, and add yourself as a test user.)
 7. **Rebuild.** Mac: `npm run dist` (the settings are built into the app). iPhone: build and run from Xcode. Then **Settings → Sync → Sign in with Google** on each device.
+
+### A new passphrase
+
+**Settings → Sync → Set a new passphrase** on the Mac works while sync is on and this Mac holds the key; the old passphrase isn't needed. The Mac:
+
+1. pauses syncing and saves a copy of `entries.json`, `settings.json`, `history.json`, `days.json` and `meta.json` in `~/Library/Application Support/Margin Copies/<date>` (no sync keys or sign-in; old copies are never removed);
+2. reads every entry from the server, and stops if one can't be read or if together they're over 9 MB (Firestore takes 10 MiB in one transaction);
+3. changes the salt, the check value and every entry in one transaction, which fails if anything changed since it was read. Entries keep their updated time, and deletion markers aren't touched.
+
+If the server's answer gets lost, both keys stay on the Mac, also after a restart, until the server shows which one won. The passphrase itself is never saved or logged.
+
+Every write from either app checks the account's check value first, so a device with an old key locks and asks for the new passphrase. **Versions of the apps from before this change don't check**, so update every device before setting a new passphrase.
+
+### Trying sync with the emulator
+
+Never test on real entries. Start the emulator with `npx firebase-tools@15 emulators:start --project demo-margin`, and put this in `config/firebase.desktop.json` (keep your real file somewhere else meanwhile):
+
+```json
+{ "firebase": { "apiKey": "made-up", "projectId": "demo-margin", "appId": "1:1:web:1" },
+  "emulator": { "auth": "127.0.0.1:9199", "firestore": "127.0.0.1:8180" } }
+```
+
+Then `npx vite build && MARGIN_DATA_DIR=/tmp/margin-test npx electron .` runs Margin with its own data folder and without your keychain. Sign in with Google signs in as a made-up person. For the iPhone app, set the environment variable `MARGIN_EMULATOR=127.0.0.1` in the Xcode scheme (Debug builds, simulator).
 
 ---
 

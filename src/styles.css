@@ -20,6 +20,8 @@ a { color: var(--ink, #2A2724) }
 a:hover { color: var(--accent, #B86A4B) }
 ::-webkit-scrollbar { width: 8px }
 ::-webkit-scrollbar-thumb { background: var(--line, rgba(42,39,36,0.1)); border-radius: 8px }
+.mg-pass { outline: none }
+.mg-pass:focus { outline: 2px solid var(--accent); outline-offset: 1px }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
 
 /* Window dragging: the two top bars move the window; their controls don't. */

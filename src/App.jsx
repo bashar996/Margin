@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   KINDS, HORIZONS, PROMPTS, SOUNDS, DAY, THEMES, THEME_CARDS, FONT_OPTIONS, TEXT_SIZES, textScale, DEFAULT_SETTINGS, TOGGLES, SLASH, GLYPHS, TONES, TEXT_GLYPH,
-  seed, extraSeed, seedHist, tagsOf, progOf, wc, dayKey, fmtTime, dateLabel,
+  seed, extraSeed, settleSamples, seedHist, tagsOf, progOf, wc, dayKey, fmtTime, dateLabel,
 } from './content.js';
 
 // A font size in px that follows the Text size setting (`--fz`, set in applyTheme).
@@ -11,6 +11,7 @@ import { mdToHtml, htmlToMd, styleize, plain, esc, inl, preText, isList, safeUrl
 import { store, platform } from './store.js';
 import { Ambient } from './sound.js';
 import { Sync } from './sync.js';
+import { MAX_COMMIT } from './syncCore.js';
 import * as Icon from './icons.jsx';
 
 const isMac = platform === 'darwin';
@@ -53,6 +54,19 @@ const S = {
 const TrafficLightSpace = () => <div style={{ width: 52, height: 12, flexShrink: 0 }} />;
 const CloseButton = ({ onClick }) => <button className="h-icon" onClick={onClick} title="Close (Esc)" style={S.iconBtn}><Icon.Close /></button>;
 const stop = e => e.stopPropagation();
+// One small page per entry, ticked as it gets its new key.
+const Tiles = ({ total, done, color }) => (
+  <span role="img" aria-label={done + ' of ' + total + ' entries'} style={{ display: 'grid', gridTemplateColumns: 'repeat(16, 19.8px)', gap: 6, maxHeight: 150, overflow: 'hidden', padding: 1, margin: -1 }}>
+    {Array.from({ length: Math.min(total, 80) }, (_, i) => {
+      const on = i < Math.floor(done * Math.min(total, 80) / total);
+      return (
+        <span key={i} style={{ width: 19.8, height: 25.2, borderRadius: 3.6, background: on ? color : 'var(--raised)', boxShadow: '0 0 0 1px ' + (on ? color : 'color-mix(in srgb, var(--ink) 22%, transparent)'), display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2.7, color: '#FFFFFF' }}>
+          {on ? <Icon.Check size={13} width={3} /> : [10.8, 8.1, 9.9].map(w => <i key={w} style={{ width: w, height: 1.35, borderRadius: 1, background: 'color-mix(in srgb, var(--ink) 24%, transparent)' }} />)}
+        </span>
+      );
+    })}
+  </span>
+);
 const pct = p => Math.round(p.done / p.total * 100) + '%';
 const kindOf = e => KINDS.find(x => x.id === e.kind) || KINDS[0];
 const slug = s => ((s || 'entry').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'entry');
@@ -113,6 +127,7 @@ export default class App extends React.Component {
   slashRef = React.createRef();
   pickerRef = React.createRef();
   fileRef = React.createRef();
+  syncRef = React.createRef();
   ambient = new Ambient();
 
   constructor(props) {
@@ -126,7 +141,11 @@ export default class App extends React.Component {
       for (const x of extraSeed()) if (!entries.some(e => e.id === x.id)) entries.push(x);
       this.meta.seedV2 = true; this.seeded = true;
     }
-    entries = [...entries].sort((a, b) => b.created - a.created);
+    // Samples deleted here stay deleted, and untouched ones never count as newer than anything.
+    const gone = this.meta.tombstones || {};
+    entries = settleSamples(entries).filter(e => !(e.updated === 0 && gone[e.id] != null));
+    if (!entries.length) entries = [{ id: 'e' + Date.now(), kind: 'reflection', horizon: 'This year', created: Date.now(), updated: Date.now(), title: '', body: '' }];
+    entries.sort((a, b) => b.created - a.created);
     this.hist = init.history && typeof init.history === 'object' ? init.history : seedHist(entries);
     this.days = new Set(Array.isArray(init.days) ? init.days : []);
     const settings = { ...DEFAULT_SETTINGS, ...(init.settings || {}) };
@@ -135,7 +154,7 @@ export default class App extends React.Component {
       tb: null, tbl: null, slash: null, picker: null, headHover: false, coverHover: false, tag: null, showArchived: false,
       moreOpen: false, soundOpen: false, sound: 'off', switcherOpen: false, swQuery: '', swI: 0, streakOpen: false,
       historyOpen: false, verSel: 0, hand: null, drop: null, tocActive: 0, tocHover: false,
-      sync: { state: 'unavailable' }, pass1: '', pass2: '', passError: null, passBusy: false,
+      sync: { state: 'unavailable' }, pass1: '', pass2: '', passError: null, passBusy: false, passShow: false, passForm: false, signOutAsk: false,
     };
     this.meta.tombstones = this.meta.tombstones || {};
     for (const k of ['onEdKey', 'onEdInput', 'onEdPaste', 'onEdMouseDown']) this[k] = this[k].bind(this);
@@ -152,6 +171,7 @@ export default class App extends React.Component {
       getLocal: () => ({ entries: this.state.entries, tombstones: this.meta.tombstones }),
       apply: p => this.applyRemote(p),
       onChange: sync => this.setState({ sync }),
+      flush: () => this.flushEntries(),
     });
     this.offMenu = store.onMenu(cmd => {
       if (cmd === 'new') this.newEntry();
@@ -174,7 +194,8 @@ export default class App extends React.Component {
       else if (isWeb && mod && e.key === ',') { e.preventDefault(); this.setState(s => ({ settingsOpen: !s.settingsOpen })); }
       else if (isWeb && mod && k === 'p') { e.preventDefault(); this.toggleSwitcher(); }
       else if (e.key !== 'Escape') return;
-      else if (st.settingsOpen) this.setState({ settingsOpen: false });
+      else if (st.signOutAsk) this.setState({ signOutAsk: false });
+      else if (st.settingsOpen) this.closeSettings();
       else if (st.switcherOpen) this.setState({ switcherOpen: false });
       else if (st.historyOpen) this.setState({ historyOpen: false });
       else if (st.streakOpen) this.setState({ streakOpen: false });
@@ -207,6 +228,9 @@ export default class App extends React.Component {
     document.addEventListener('selectionchange', this.onSelChange);
   }
   componentDidUpdate(pp, ps) {
+    // Keep the whole Sync section in view as its steps change height.
+    const step = s => (s.passForm ? 'form' : '') + (s.sync.change ? s.sync.change.step : '');
+    if (step(ps) !== step(this.state) && this.syncRef.current) this.syncRef.current.scrollIntoView({ block: 'nearest' });
     this.afterUpdate(ps);
     this.applyTheme();
     if (this.loadedId !== this.state.activeId) {
@@ -309,6 +333,14 @@ export default class App extends React.Component {
       if (this.sync) this.sync.pushLocal();
     }, 600);
   }
+  /** Writes edits still waiting for the save timer to disk now. */
+  async flushEntries() {
+    if (!this.pending) return;
+    clearTimeout(this.t);
+    const entries = this.pending;
+    await store.save('entries', entries);
+    if (this.pending === entries) { this.pending = null; this.setState({ saving: false }); }
+  }
   update(patch) {
     const cur = this.active();
     if (cur && ('body' in patch || 'title' in patch)) { this.snap(cur); this.logDay(); }
@@ -325,7 +357,8 @@ export default class App extends React.Component {
     const k = kind || (this.state.filter !== 'all' ? this.state.filter : 'reflection');
     const e = { id: 'e' + Date.now(), kind: k, horizon: 'This year', created: Date.now(), updated: Date.now(), title, body: '' };
     const entries = [e, ...this.state.entries];
-    this.setState({ entries, activeId: e.id, query: '', settingsOpen: false, showArchived: false }); this.persist(entries);
+    if (this.state.settingsOpen) this.closeSettings();
+    this.setState({ entries, activeId: e.id, query: '', showArchived: false }); this.persist(entries);
     setTimeout(() => this.focusEditor(false), 40);
   }
   deleteEntry() {
@@ -353,6 +386,7 @@ export default class App extends React.Component {
       delete tombstones[r.id];
     }
     for (const d of p.deletes) { byId.delete(d.id); tombstones[d.id] = d.updated; }
+    for (const id of p.drops || []) byId.delete(id);
     this.meta.tombstones = tombstones;
     store.save('meta', this.meta);
     const entries = [...byId.values()].sort((a, b) => b.created - a.created);
@@ -364,15 +398,18 @@ export default class App extends React.Component {
     this.persist(entries);
   }
 
+  passProblem(pass1, pass2) {
+    return pass1.length < 8 ? 'Use at least 8 characters.' : pass1 !== pass2 ? 'The two passphrases don’t match.' : null;
+  }
   async submitPassphrase(isNew) {
     const { pass1, pass2 } = this.state;
-    if (isNew && pass1.length < 8) return this.setState({ passError: 'Use at least 8 characters.' });
-    if (isNew && pass1 !== pass2) return this.setState({ passError: 'The two passphrases don’t match.' });
+    const problem = isNew && this.passProblem(pass1, pass2);
+    if (problem) return this.setState({ passError: problem });
     if (!pass1) return;
     this.setState({ passBusy: true, passError: null });
     try {
       await (isNew ? this.sync.createPassphrase(pass1) : this.sync.unlock(pass1));
-      this.setState({ pass1: '', pass2: '' });
+      this.setState({ pass1: '', pass2: '', passShow: false });
     } catch (e) {
       this.setState({ passError: e.message || String(e) });
     } finally {
@@ -380,15 +417,67 @@ export default class App extends React.Component {
     }
   }
 
+  /** Forgets anything typed. The passphrase only ever lives in these fields. */
+  clearPassForm() { this.setState({ passForm: false, pass1: '', pass2: '', passError: null, passShow: false }); }
+  closeSettings() {
+    this.setState({ settingsOpen: false, signOutAsk: false });
+    this.clearPassForm();
+    if (this.sync) this.sync.dismissChange();
+  }
+  async changePassphrase() {
+    const { pass1, pass2 } = this.state;
+    const problem = this.passProblem(pass1, pass2);
+    if (problem) return this.setState({ passError: problem });
+    this.setState({ passForm: false, passShow: false });
+    await this.sync.setPassphrase(pass1);
+    // Kept only for Try again after a stop.
+    if (this.state.sync.change?.step !== 'failed') this.clearPassForm();
+  }
+  tryChangeAgain() {
+    this.sync.dismissChange();
+    if (this.state.pass1) this.changePassphrase(); else this.setState({ passForm: true });
+  }
+
   renderSync() {
-    const { sync, pass1, pass2, passError, passBusy } = this.state;
-    const sub = { fontSize: z(12), lineHeight: 1.5, color: 'var(--ink3)' };
-    const btn = { alignSelf: 'flex-start', height: 34, padding: '0 14px', border: 'none', borderRadius: 8, background: 'var(--ink)', color: 'var(--paper)', fontSize: z(13), cursor: 'pointer' };
-    const link = { border: 'none', background: 'transparent', padding: 0, cursor: 'pointer', fontSize: z(12.5), color: 'var(--ink3)' };
-    const input = { width: '100%', height: 36, padding: '0 12px', border: 'none', outline: 'none', borderRadius: 8, background: 'var(--hover)', fontSize: z(13.5) };
+    const { sync, pass1, pass2, passError, passBusy, passShow, passForm } = this.state;
+    const sub = { fontSize: z(12), lineHeight: 1.45, color: 'var(--ink2)' };
+    const title = { fontFamily: 'var(--f-display)', fontSize: z(24), lineHeight: 28 / 24, textWrap: 'balance' };
+    const btn = { alignSelf: 'flex-start', flex: 'none', height: 34, padding: '0 14px', border: 'none', borderRadius: 8, background: 'var(--ink)', color: 'var(--paper)', fontSize: z(13), fontWeight: 500, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 7, whiteSpace: 'nowrap' };
+    const quiet = { ...btn, background: 'var(--hover)', color: 'var(--ink)' };
+    const link = { flex: 'none', border: 'none', background: 'transparent', padding: '6px 0', cursor: 'pointer', fontSize: z(12.5), color: 'var(--ink2)' };
+    const input = { width: '100%', height: 36, padding: '0 40px 0 12px', border: 'none', borderRadius: 8, background: 'var(--hover)', fontSize: z(13.5) };
+    const row = { display: 'flex', alignItems: 'center', gap: 16 };
+    const problem = text => <div role="alert" style={{ ...sub, color: 'var(--accent)' }}>{text}</div>;
     const signOut = <button type="button" className="h-ink" onClick={() => this.sync.signOut()} style={link}>Sign out</button>;
+    const askSignOut = <button type="button" className="h-ink" onClick={() => this.setState({ signOutAsk: true })} style={link}>Sign out</button>;
+    const field = (k, label, props) => (
+      <span style={{ position: 'relative', display: 'block' }}>
+        <input className="mg-pass" type={passShow ? 'text' : 'password'} value={this.state[k]} aria-label={label} placeholder={label} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
+          onChange={e => this.setState({ [k]: e.target.value, passError: null })} style={input} {...props} />
+        {k === 'pass1' && <button type="button" className="h-ink" aria-label={passShow ? 'Hide passphrase' : 'Show passphrase'} aria-pressed={passShow} onClick={() => this.setState({ passShow: !passShow })}
+          style={{ position: 'absolute', right: 2, top: 0, width: 36, height: 36, border: 'none', background: 'transparent', padding: 0, display: 'grid', placeItems: 'center', cursor: 'pointer', color: 'var(--ink2)' }}><Icon.Eye off={passShow} /></button>}
+      </span>
+    );
+
     let body;
-    switch (sync.state) {
+    const change = sync.change;
+    if (change) body = this.renderPassChange(change, { sub, title, btn, link, row });
+    else if (passForm && ['ready', 'syncing', 'error'].includes(sync.state)) {
+      body = <form onSubmit={e => { e.preventDefault(); this.changePassphrase(); }} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={title}>Choose a new passphrase</div>
+        {field('pass1', 'New passphrase', { autoFocus: true })}
+        {field('pass2', 'Repeat it')}
+        {passError && problem(passError)}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 12px', borderRadius: 9, background: 'color-mix(in srgb, var(--accent) 11%, transparent)' }}>
+          <span style={{ color: 'var(--accent)' }}><Icon.Pencil /></span>
+          <span style={{ fontSize: z(13), lineHeight: 1.4, fontWeight: 500 }}>Write it down first. Margin can’t show it later.</span>
+        </div>
+        <div style={row}>
+          <button type="submit" style={btn}>Set passphrase</button>
+          <button type="button" className="h-ink" onClick={() => this.clearPassForm()} style={link}>Cancel</button>
+        </div>
+      </form>;
+    } else switch (sync.state) {
       case 'unavailable':
         body = <div style={sub}>Sync isn’t set up in this copy of Margin yet (see “Sync” in the README).</div>;
         break;
@@ -397,7 +486,7 @@ export default class App extends React.Component {
         body = <>
           <div style={sub}>Keep your entries in step on your Mac and iPhone. They’re encrypted with a passphrase before they leave this device.</div>
           <button onClick={() => this.sync.signIn()} disabled={sync.state === 'signingIn'} style={btn}>{sync.state === 'signingIn' ? 'Continue in your browser…' : 'Sign in with Google'}</button>
-          {sync.error && <div style={{ ...sub, color: 'var(--accent)' }}>{sync.error}</div>}
+          {sync.error && problem(sync.error)}
         </>;
         break;
       case 'needsPassphrase':
@@ -405,13 +494,15 @@ export default class App extends React.Component {
         const isNew = sync.state === 'needsPassphrase';
         body = <form onSubmit={e => { e.preventDefault(); this.submitPassphrase(isNew); }} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ fontSize: z(13.5), fontWeight: 500 }}>Signed in as {sync.email}</div>
+          {!isNew && sync.changedElsewhere && <div style={title}>Type your new passphrase</div>}
           <div style={sub}>{isNew
             ? 'Choose a sync passphrase. You’ll enter it once on each device. If you forget it, the synced copy can’t be read — your entries on this device stay safe.'
+            : sync.changedElsewhere ? 'It was changed on another device. Your entries stay on this Mac, and sync waits until you type it.'
             : 'Enter the sync passphrase you chose on your other device.'}</div>
-          <input type="password" value={pass1} autoFocus placeholder="Passphrase" onChange={e => this.setState({ pass1: e.target.value, passError: null })} style={input} />
-          {isNew && <input type="password" value={pass2} placeholder="Repeat passphrase" onChange={e => this.setState({ pass2: e.target.value, passError: null })} style={input} />}
-          {passError && <div style={{ ...sub, color: 'var(--accent)' }}>{passError}</div>}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+          {field('pass1', 'Passphrase', { autoFocus: true })}
+          {isNew && field('pass2', 'Repeat passphrase')}
+          {passError && problem(passError)}
+          <div style={row}>
             <button type="submit" disabled={passBusy} style={btn}>{passBusy ? 'One moment…' : isNew ? 'Turn on sync' : 'Unlock'}</button>
             {signOut}
           </div>
@@ -421,25 +512,107 @@ export default class App extends React.Component {
       case 'syncing':
         body = <div style={sub}>Syncing with {sync.email}…</div>;
         break;
-      case 'ready':
-        body = <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
-          <span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-            <span style={{ fontSize: z(13.5), fontWeight: 500 }}>Syncing as {sync.email}</span>
-            <span style={sub}>{sync.error ? sync.error : sync.lastSync ? 'Up to date · ' + new Date(sync.lastSync).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : ''}</span>
-          </span>
-          {signOut}
-        </div>;
+      case 'ready': {
+        const n = sync.unreadable;
+        const note = sync.error || (n ? (n === 1 ? 'One synced entry' : n + ' synced entries') + ' can’t be read with this passphrase. Nothing was changed.' : null);
+        body = <>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+            <span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+              <span style={{ fontSize: z(13.5), fontWeight: 500 }}>Syncing as {sync.email}</span>
+              <span style={sub}>{note || (sync.lastSync ? 'Up to date · ' + new Date(sync.lastSync).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '')}</span>
+            </span>
+            {askSignOut}
+          </div>
+          <button type="button" onClick={() => this.setState({ passForm: true })} style={quiet}><Icon.Key />Set a new passphrase</button>
+        </>;
         break;
+      }
       default:
         body = <>
-          <div style={{ ...sub, color: 'var(--accent)' }}>{sync.error || 'Sync stopped.'}</div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-            <button onClick={() => this.sync.onUser(this.sync.user)} style={btn}>Try again</button>
-            {signOut}
+          {problem(sync.error || 'Sync stopped.')}
+          <div style={row}>
+            <button onClick={() => this.sync.retry()} style={btn}>Try again</button>
+            {askSignOut}
           </div>
         </>;
     }
-    return <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}><div style={S.label}>Sync</div>{body}</div>;
+    return <div ref={this.syncRef} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}><div style={{ ...S.label, color: 'var(--ink2)' }}>Sync</div>{body}</div>;
+  }
+
+  /** The steps after Set passphrase: locking, done, stopped, or waiting for an answer. */
+  renderPassChange(c, { sub, title, btn, link, row }) {
+    const n = c.total, all = n == null ? 'Your entries' : n === 1 ? 'Your entry' : 'All ' + n + ' entries';
+    const asWere = all + (n === 1 ? ' is as it was.' : ' are as they were.');
+    const green = '#4F6B45';
+    const head = (bg, icon, h, s) => (
+      <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+        <span style={{ flex: 'none', width: 44, height: 44, borderRadius: 22, background: bg, color: '#FFFFFF', display: 'grid', placeItems: 'center' }}>{icon}</span>
+        <span style={{ minWidth: 0 }}><span style={{ ...title, display: 'block' }}>{h}</span><span style={{ ...sub, display: 'block', fontSize: z(12.5) }}>{s}</span></span>
+      </div>
+    );
+    const tiles = (done, color) => n > 0 && <Tiles total={n} done={done} color={color} />;
+    switch (c.step) {
+      case 'locking':
+        return <>
+          <div role="status" style={title}>Locking your entries again</div>
+          {tiles(c.done, green)}
+          <div style={{ ...sub, fontSize: z(12.5) }}>{n == null ? 'Saving a copy on this Mac first' : c.done + ' of ' + n + ' · Nothing is sent until all are ready'}</div>
+        </>;
+      case 'done':
+        return <>
+          {head(green, <Icon.Check />, 'New passphrase set', n === 1 ? 'Your entry uses it now' : all + ' use it now')}
+          {tiles(n, green)}
+          <div style={{ fontSize: z(13), lineHeight: 1.4, fontWeight: 500 }}>Next, sign in on your iPhone and type it there.</div>
+          <button type="button" onClick={() => this.sync.dismissChange()} style={btn}>Done</button>
+        </>;
+      case 'waiting':
+        return <>
+          {head('var(--accent)', <Icon.Clock />, 'Waiting for an answer', 'Margin checks again when you’re online')}
+          {tiles(n, 'var(--accent)')}
+          <div style={{ fontSize: z(13), lineHeight: 1.4, fontWeight: 500 }}>Keep your note. Your entries are safe here.</div>
+          <button type="button" disabled={c.checking} onClick={() => this.sync.checkAnswer()} style={btn}>{c.checking ? 'Checking…' : 'Check now'}</button>
+        </>;
+      default: {
+        const mb = b => (b / 1048576).toFixed(1);
+        const why = {
+          offline: 'No connection.',
+          copy: 'The copy on this Mac couldn’t be saved.',
+          key: 'This Mac couldn’t keep the new key.',
+          edited: 'Another device saved something just then.',
+          unreadable: (c.count === 1 ? 'One entry' : c.count + ' entries') + ' can’t be read with the key on this Mac.',
+          tooBig: 'Together your entries are too big to change at once (' + mb(c.size) + ' MB, the most is ' + mb(MAX_COMMIT) + ').',
+        }[c.reason] || 'Something went wrong.';
+        return <>
+          {head('var(--ink2)', c.reason === 'offline' ? <Icon.NoWifi /> : <Icon.Alert />, 'Nothing changed', why + ' ' + asWere)}
+          {tiles(0, green)}
+          <div style={row}>
+            <button type="button" onClick={() => this.tryChangeAgain()} style={btn}>Try again</button>
+            <button type="button" className="h-ink" onClick={() => { this.sync.dismissChange(); this.clearPassForm(); }} style={link}>Not now</button>
+          </div>
+        </>;
+      }
+    }
+  }
+
+  renderSignOutAsk() {
+    const close = () => this.setState({ signOutAsk: false });
+    const big = { height: 40, padding: '0 20px', border: 'none', borderRadius: 11, fontSize: z(14), fontWeight: 500, cursor: 'pointer' };
+    return (
+      <div onClick={e => { stop(e); close(); }} style={{ ...S.scrim, zIndex: 12 }}>
+        <div role="alertdialog" aria-modal="true" aria-labelledby="so-title" aria-describedby="so-text" onClick={stop} style={{ width: 380, maxWidth: 'calc(100vw - 40px)', borderRadius: 14, background: 'var(--raised)', boxShadow: '0 0 0 1px var(--line), 0 24px 60px -16px rgba(20,16,12,.5)', padding: 26, display: 'flex', flexDirection: 'column', gap: 18 }}>
+          <span style={{ width: 52, height: 52, borderRadius: 26, background: 'var(--accent)', color: '#FFFFFF', display: 'grid', placeItems: 'center' }}><Icon.Key size={27} width={2.2} /></span>
+          <div>
+            <div id="so-title" style={{ fontFamily: 'var(--f-display)', fontSize: z(28), lineHeight: 32 / 28 }}>Do you know your passphrase?</div>
+            <div id="so-text" style={{ marginTop: 8, fontSize: z(14), lineHeight: 1.5, color: 'var(--ink2)' }}>Sync here stops until you type it again. Your entries stay on this Mac.</div>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <button type="button" autoFocus onClick={() => this.setState({ signOutAsk: false, passForm: true })} style={{ ...big, background: 'var(--ink)', color: 'var(--paper)' }}>Set a new one first</button>
+            <button type="button" onClick={() => { close(); this.clearPassForm(); this.sync.signOut(); }} style={{ ...big, background: 'var(--hover)', color: 'var(--ink)' }}>I know it, sign out</button>
+            <button type="button" className="h-ink" onClick={close} style={{ alignSelf: 'center', border: 'none', background: 'transparent', padding: '6px 0', fontSize: z(13.5), color: 'var(--ink2)', cursor: 'pointer' }}>Cancel</button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   // ---------- history, streak, on this day ----------
@@ -1731,9 +1904,10 @@ export default class App extends React.Component {
 
   renderSettings() {
     const { settings } = this.state;
-    const close = () => this.setState({ settingsOpen: false });
+    const close = () => this.closeSettings();
     return (
       <div onClick={close} style={S.scrim}>
+        {this.state.signOutAsk && this.renderSignOutAsk()}
         <div role="dialog" aria-label="Settings" onClick={stop} style={{ ...S.modal, width: 480, maxHeight: 'min(700px, calc(100vh - 40px))', overflowY: 'auto', padding: '28px 30px 30px', display: 'flex', flexDirection: 'column', gap: 28 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div style={{ fontFamily: 'var(--f-display)', fontSize: z(30), lineHeight: 1 }}>Settings</div>

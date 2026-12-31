@@ -147,9 +147,21 @@ struct AppShell: View {
         /// The width the panes and rail take together, from the leading edge.
         var usedW: CGFloat = 0
         var sharesStatusStrip = false
+        /// How far down the rail starts, below the camera and status when they are on that edge.
+        var clearance: CGFloat = 0
         /// The entry pane's distance from the screen's left and right edges.
         var entryLeading: CGFloat = 0
         var entryTrailing: CGFloat = 0
+    }
+
+    /// The folded iPhone Duo has its camera and status in the top trailing corner and reports no inset for them,
+    /// only a region that is taken. Returns how far down that region reaches in the column that starts at `x`.
+    private func occlusion(_ geo: GeometryProxy, from x: CGFloat) -> CGFloat {
+        guard #available(iOS 27.1, *) else { return 0 }
+        return geo.reservedRegions(kind: .occlusion)
+            .filter { $0.frame.maxX > x && $0.frame.minY < geo.size.height / 3 }
+            .map { max(0, $0.frame.maxY + $0.margins.bottom) }
+            .max() ?? 0
     }
 
     private func measure(_ geo: GeometryProxy) -> Frame {
@@ -158,6 +170,7 @@ struct AppShell: View {
         f.sharesStatusStrip = strip >= Self.statusStripFrom
         f.railW = f.sharesStatusStrip ? max(strip, Self.railWidth) : Self.railWidth
         f.usedW = geo.size.width - (f.sharesStatusStrip ? 0 : strip)
+        f.clearance = max(f.sharesStatusStrip ? Self.statusClearance : 0, occlusion(geo, from: f.usedW - f.railW))
         f.contentW = max(0, f.usedW - f.railW)
         f.wide = f.contentW + Self.railWidth >= Self.wideFrom
         f.listW = f.wide ? min(Self.listWidth, f.contentW * 0.45) : f.contentW
@@ -175,7 +188,7 @@ struct AppShell: View {
             HStack(spacing: 0) {
                 panes(f)
                 // Above the panes: a pane that is off to the side slides under the rail.
-                RailView(wide: f.wide, height: geo.size.height, width: f.railW, statusClearance: f.sharesStatusStrip ? Self.statusClearance : 0)
+                RailView(wide: f.wide, height: geo.size.height, width: f.railW, statusClearance: f.clearance)
                     .zIndex(1)
             }
             .frame(width: f.usedW, alignment: .leading)
